@@ -21,9 +21,9 @@ jobs:
         env:
           TRACK_URL: ${{ inputs.track_url }}
         run: node --experimental-vm-modules scripts/download-music-release.mjs
-      - name: Publish MP3 in GitHub Release
+      - name: Publish audio in GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: soundcloud-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          gh release create "$TAG" release-output/track.mp3 --target "$GITHUB_SHA" --title "SoundCloud download $TAG" --notes "Output from the emulator SoundCloud handler."
+          gh release create "$TAG" release-output/track.* --target "$GITHUB_SHA" --title "SoundCloud download $TAG" --notes "Output from the emulator SoundCloud handler."
