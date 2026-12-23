@@ -94,5 +94,9 @@ Snapshot of [Movie-Search-bot / telegram-serverless](https://github.com/Soebb/Mo
 - Run `npm test` (Node 22) for the mock inline search smoke test.
 - Run `npm run run -- migrate:movie` to create the Movie Search tables in the local SQLite database.
 - Invoke handlers using e.g. `npm run run -- movie_search/handlers/inline_query '<JSON>'`.
-- Configuration defaults to empty admins and channels in `tgcloud/movie_search/lib/config.js`; indexing channels and admin commands require configuring IDs. The imported task uses the emulator's global task queue; its directory resolution is not yet adapted to the nested project. Historical indexing and live Telegram behavior are not yet verified.
+- Configuration defaults to empty admins and channels in `tgcloud/movie_search/lib/config.js`; indexing channels and admin commands require configuring IDs. The CLI routes Movie Search tasks to the nested project directory. Live Telegram behavior is not verified.
 - The smoke test seeds a local media row and checks matching and empty inline results. It does not validate real channel access or official Telegram compatibility.
+
+### Historical indexing simulation
+
+`test/movie-indexing.test.js` uses a temporary copy with test admin/channel IDs, a simulated clock and mock Telegram API. It exercises /index, forwarded channel origin, a 429 retry_after, a missing message, temporary message deletion, task completion and inline search. Run `npm test` on Node 22. Tasks require explicit draining and time advancement in the simulator; no real messages are forwarded. The test does not establish compatibility with the official Telegram runtime.
