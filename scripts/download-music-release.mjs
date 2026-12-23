@@ -11,5 +11,6 @@ const api = {
 await invoke('tgcloud','music_downloader/handlers/message',{chat:{id:1},text:url},{api:{api,InputFile,fetch:createFetch()}});
 if (!(audio instanceof InputFile) || !audio.bytes.length) throw Error(error || 'No audio returned');
 await mkdir('release-output',{recursive:true});
-await writeFile('release-output/track.mp3',audio.bytes);
-console.log('Prepared MP3:',audio.bytes.length,'bytes');
+const filename=audio.filename==='track.m4a'?'track.m4a':'track.mp3';
+await writeFile('release-output/'+filename,audio.bytes);
+console.log('Prepared '+filename+':',audio.bytes.length,'bytes');
