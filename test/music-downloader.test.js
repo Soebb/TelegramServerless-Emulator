@@ -78,3 +78,52 @@ test('YouTube handler downloads direct AAC and sends M4A with metadata', async()
  assert.ok(sent[0].thumbnail instanceof InputFile);
 });
 
+
+
+test('YouTube reports per-client access restrictions across all public InnerTube clients', async () => {
+  const sent = [];
+  const clients = [];
+  const fetch = async (url, options = {}) => {
+    if (url === 'https://www.youtube.com/watch?v=abcdefghijk') {
+      return {
+        ok: true,
+        async text() {
+          return '"INNERTUBE_API_KEY":"test-key","INNERTUBE_CLIENT_VERSION":"test-version"';
+        },
+      };
+    }
+    if (url.startsWith('https://www.youtube.com/youtubei/v1/player?')) {
+      const body = JSON.parse(options.body);
+      clients.push(body.context.client.clientName);
+      return {
+        ok: true,
+        async json() {
+          return {
+            playabilityStatus: {
+              status: 'LOGIN_REQUIRED',
+              reason: "Sign in to confirm you're not a bot",
+            },
+          };
+        },
+      };
+    }
+    throw Error('Unexpected URL ' + url);
+  };
+  const api = {
+    async sendMessage(payload) { sent.push(payload); },
+    async sendAudio(payload) { sent.push(payload); },
+  };
+
+  await invoke(
+    'tgcloud',
+    'music_downloader/handlers/message',
+    { chat: { id: 42 }, text: 'https://youtu.be/abcdefghijk' },
+    { api: { api, fetch, InputFile } },
+  );
+
+  assert.deepEqual(clients, ['ANDROID', 'WEB', 'IOS', 'TVHTML5']);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].text, /YouTube refused playback/);
+  assert.match(sent[0].text, /GitHub Actions runner/);
+  for (const client of clients) assert.match(sent[0].text, new RegExp(client + '=LOGIN_REQUIRED'));
+});
