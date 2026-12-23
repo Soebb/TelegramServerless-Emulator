@@ -33,13 +33,13 @@ try {
   await run('handlers/message', { ...msg, text: '/index' });
   await run('handlers/message', { ...msg, forward_origin: { type: 'channel', chat: { id: CHANNEL_ID }, message_id: last } });
   const read = () => {
-    const row = s.db.prepare('SELECT state FROM index_jobs WHERE adminId=?').get(admin);
+    const row = s.db.prepare('SELECT state FROM index_jobs WHERE admin_id=?').get(admin);
     return row ? JSON.parse(row.state) : null;
   };
   let job = read();
   if (job?.status !== 'running') throw new Error('Could not start indexing');
   job.cursor = Math.max(1, last - max + 1);
-  s.db.prepare('UPDATE index_jobs SET state=? WHERE adminId=?').run(JSON.stringify(job), admin);
+  s.db.prepare('UPDATE index_jobs SET state=? WHERE admin_id=?').run(JSON.stringify(job), admin);
   console.log('Scanning at most ' + max + ' recent message IDs.');
   const deadline = Date.now() + 25 * 60 * 1000;
   let previous = '';
