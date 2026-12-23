@@ -1,0 +1,23 @@
+name: Live Music Downloader Metadata Test
+on:
+  workflow_dispatch:
+    inputs:
+      track_url:
+        description: Public YouTube or SoundCloud track URL
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Probe public oEmbed metadata
+        env:
+          TRACK_URL: ${{ inputs.track_url }}
+        run: node --experimental-vm-modules scripts/test-music-downloader-live.mjs
