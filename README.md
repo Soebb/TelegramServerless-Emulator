@@ -86,3 +86,13 @@ The manual **Edit MP3 and publish release** workflow downloads an MP3 from an ex
 3. After completion, open Releases and download `edited.mp3` from the new `edited-audio-<run-id>-<attempt>` release.
 
 GitHub only exposes manually dispatched workflows once the workflow file exists on the default branch. If it is not visible, merge this branch into the default branch first. The workflow needs contents:write permission; repository or organization policy may restrict it. Only use audio you have permission to upload; release assets are public in public repositories. The script supports MP3 files up to 20 MiB and covers up to 5 MiB. Unsupported ID3 flags or versions are rejected. This tests the tag library, not a live Telegram bot or official serverless runtime.
+
+## Movie-Search-bot integration
+
+Snapshot of [Movie-Search-bot / telegram-serverless](https://github.com/Soebb/Movie-Search-bot/tree/telegram-serverless), under `tgcloud/movie_search/`. The original repository is unchanged. This is the JavaScript serverless implementation, not the Python bot.
+
+- Run `npm test` (Node 22) for the mock inline search smoke test.
+- Run `npm run run -- migrate:movie` to create the Movie Search tables in the local SQLite database.
+- Invoke handlers using e.g. `npm run run -- movie_search/handlers/inline_query '<JSON>'`.
+- Configuration defaults to empty admins and channels in `tgcloud/movie_search/lib/config.js`; indexing channels and admin commands require configuring IDs. The imported task uses the emulator's global task queue; its directory resolution is not yet adapted to the nested project. Historical indexing and live Telegram behavior are not yet verified.
+- The smoke test seeds a local media row and checks matching and empty inline results. It does not validate real channel access or official Telegram compatibility.
