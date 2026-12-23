@@ -2,8 +2,8 @@
 const LIMIT = 30 * 1024 * 1024;
 export class InputFile {
   constructor(bytes, filename, options = {}) {
-    if (!(bytes instanceof Uint8Array) && !(bytes instanceof ArrayBuffer)) throw new TypeError('Expected bytes');
-    this.bytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    if (!ArrayBuffer.isView(bytes) && Object.prototype.toString.call(bytes) !== '[object ArrayBuffer]') throw new TypeError('Expected bytes');
+    this.bytes = ArrayBuffer.isView(bytes) ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) : new Uint8Array(bytes);
     this.filename = String(filename);
     this.type = options.type || 'application/octet-stream';
   }
