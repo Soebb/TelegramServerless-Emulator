@@ -73,7 +73,7 @@ The music demo stores a title and sends supplied bytes; it does not edit tags. T
 
 - **MusicEditorBot** — `tgcloud/music_editor/`: simulated conversation, ID3 editing, cancellation, artwork and recovery tests. See the MusicEditorBot and real MP3 release sections below.
 - **Movie Search** — `tgcloud/movie_search/`: mock inline search and historical indexing, including FloodWait and missing messages. See the Movie-Search-bot and Live Channel Index Test sections below.
-- **Music Downloader** — `tgcloud/music_downloader/`: SoundCloud MP3 download and ID3 tagging; YouTube metadata only. See the SoundCloud release workflow below.
+- **Music Downloader** — `tgcloud/music_downloader/`: SoundCloud MP3/HLS AAC downloads and YouTube direct AAC/M4A downloads, with Telegram title/performer metadata. See the SoundCloud and YouTube release workflows below.
 
 Run `npm test` with Node.js 22 for the automated mock tests. Live workflows are separate from the unit tests and do not establish compatibility with the official Telegram Serverless runtime.
 
@@ -121,12 +121,19 @@ The workflow must exist on the default branch to appear in the Actions menu; sel
 
 ## Music Downloader / SoundCloud release
 
-Snapshot of [music-downloader](https://github.com/Soebb/TG-Serverless-Bots/tree/main/music-downloader) under `tgcloud/music_downloader/`. The handler downloads public SoundCloud progressive MP3 streams or supported HLS AAC streams, adds title and artist metadata where supported, and sends audio. YouTube remains an oEmbed metadata probe; conversion and YouTube audio downloading are not implemented.
+Snapshot of [music-downloader](https://github.com/Soebb/TG-Serverless-Bots/tree/main/music-downloader) under `tgcloud/music_downloader/`. The handler downloads public SoundCloud progressive MP3/HLS AAC streams and YouTube direct AAC audio streams, then sends MP3 or M4A with title and performer metadata. YouTube supports watch, youtu.be, Shorts, embed, live and YouTube Music video URLs when InnerTube returns a direct AAC URL.
 
-- `npm test` includes mocked SoundCloud audio and metadata tests.
-- Run **SoundCloud Music Download to Release** in Actions, select this branch, and enter a public SoundCloud track URL in `track_url`. The workflow runs the handler on the GitHub runner, captures its simulated sendAudio payload and publishes `track.mp3` as a GitHub Release asset. No bot token or Actions artifact is needed. Each run creates a separate release. Use only content you have permission to download.
+- `npm test` includes mocked SoundCloud progressive/HLS and YouTube direct-AAC handler tests.
+- Run **SoundCloud Music Download to Release** in Actions, select this branch, and enter a public SoundCloud track URL in `track_url`. The workflow runs the handler on the GitHub runner, captures its simulated sendAudio payload and publishes `track.mp3` or `track.m4a` as a GitHub Release asset. No bot token or Actions artifact is needed. Each run creates a separate release. Use only content you have permission to download.
 - The workflow needs contents:write and repository Actions permissions that allow release creation. The workflow must exist on the default branch to appear in the Actions menu.
 - SoundCloud may block runner requests or lack a progressive MP3 stream. The resolver accepts HTTPS media URLs on SoundCloud's sndcdn.com and soundcloud.cloud domains. This is a local emulator test, not proof of official Telegram Serverless compatibility. No real Telegram message is sent.
+
+
+### YouTube release workflow
+
+Run **YouTube Music Download to Release** in Actions, select this branch, and enter a public HTTPS YouTube URL in `track_url` (watch, youtu.be, Shorts, embed, live or YouTube Music video URL). The workflow invokes the same imported message handler, captures its simulated `sendAudio` payload, and publishes `track.m4a` in a separate `youtube-<run-id>-<attempt>` GitHub Release. It does not use Actions artifacts or require a bot token.
+
+The current adapter calls YouTube's InnerTube player endpoint with Android and Web client contexts, selects the highest-bitrate direct AAC/MP4 format, and downloads at most 30 MB. It intentionally rejects formats that require signature deciphering, SABR, cookies/login, age verification or other player challenges; these are not silently bypassed. A failed live workflow should be diagnosed from its actual YouTube error before extending support. A successful emulator test does not prove compatibility with the official Telegram Serverless runtime.
 
 ## SoundCloud diagnostics
 
