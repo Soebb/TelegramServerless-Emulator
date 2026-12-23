@@ -108,3 +108,11 @@ Manual workflow **Live Channel Index Test** runs a bounded Movie Search history 
 On the Actions tab select the workflow and enter numeric channel ID (e.g. -100...), your numeric user ID, latest post ID, and maximum number of consecutive recent IDs (1–100, default 10). Forward a channel post to your bot to identify the original post ID; use a post with forwarding enabled. The workflow simulates the initial command and forward origin, then really forwards historical posts to your private chat and deletes the temporary copies. It sends setup messages to that chat. It scans at most the specified number of IDs, skips missing posts and waits on 429. It may take several minutes; timeout is 30 minutes. Use a small range first. The database is in memory and is discarded at the end; no database or token is published. Logs show progress and counts, not media contents. A successful run with zero media does not prove media indexing worked.
 
 The workflow must exist on the default branch to appear in the Actions menu; select the branch containing the code when dispatching. This is a live Bot API test in the emulator, not the official Telegram Serverless runtime. It does not test receiving real updates or persist the index across runs.
+
+## Music Downloader prototype
+
+Snapshot of [music-downloader](https://github.com/Soebb/TG-Serverless-Bots/tree/main/music-downloader) under `tgcloud/music_downloader/`. The source repository is unchanged. The handler supports /probe and YouTube/SoundCloud oEmbed metadata requests. Audio download, conversion and tagging integration are not implemented. The ID3 helper is present but not called.
+
+- `npm test` runs mocked metadata success/failure tests.
+- **Live Music Downloader Metadata Test** is a manual Actions workflow. Enter a public YouTube or SoundCloud track URL. It calls the real oEmbed endpoint from the GitHub runner through an SDK shim. It requires no bot token and does not download audio. Network restrictions or provider responses may cause failure. This is not a test of the official Telegram runtime.
+- The workflow must exist on the default branch to appear in the Actions menu; select the branch containing the code when dispatching.
