@@ -3,7 +3,7 @@ import { fetch } from 'sdk';
 const LIMIT=30*1024*1024;
 function mediaUrl(value,base) {
   const u=new URL(value,base);
-  if(u.protocol!=='https:' || (u.hostname!=='sndcdn.com' && !u.hostname.endsWith('.sndcdn.com')) || u.username || u.password) throw new Error('Unexpected HLS media host: '+u.hostname);
+  if(u.protocol!=='https:' || !['sndcdn.com','soundcloud.cloud'].some(domain=>u.hostname===domain||u.hostname.endsWith('.'+domain)) || u.username || u.password) throw new Error('Unexpected HLS media host: '+u.hostname);
   return u.toString();
 }
 export async function downloadHls(url) {
