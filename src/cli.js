@@ -14,10 +14,10 @@ const fetch = createFetch();
 const tasks = taskQueue(s.db, 'tgcloud');
 const sdk = { withFloodWait, api, fetch, InputFile, FormData, BotApiError, db: query.queryDb(s.db), kv: s.kv, cache: s.cache, tasks, TaskError };
 const modules = { 'sdk/db': Object.fromEntries(Object.entries(query).filter(([k]) => !['queryDb','migrate'].includes(k))), 'sdk/api': { api, BotApiError }, 'sdk/fetch': { fetch, InputFile, FormData }, 'sdk/retry': { withFloodWait }, 'sdk/tasks': { tasks, TaskError } };
-const run = (entry, payload, ctx={}) => invoke('tgcloud',entry,payload,{api:sdk,modules,ctx,update:entry.startsWith('handlers/') ? { [entry.split('/')[1]]:payload } : {}});
+const run = (entry, payload, ctx={}) => invoke('tgcloud',entry,payload,{api:sdk,modules,ctx,update:entry.includes('handlers/') ? { [entry.split('/').at(-1)]:payload } : {}});
 try {
-  if (name === 'migrate') {
-    const schema = await invoke('tgcloud','schema',{}, {api:sdk,modules});
+  if (name === 'migrate' || name === 'migrate:movie') {
+    const schema = await invoke('tgcloud',name === 'migrate:movie' ? 'movie_search/schema' : 'schema',{}, {api:sdk,modules});
     for (const t of Object.values(schema)) if (t?._cols && t?._name) query.migrate(s.db,t);
     console.log('Created missing tables and indexes; existing tables are not altered.');
   } else if (name === 'tasks:drain') console.log(JSON.stringify(await tasks.drain(run)));
