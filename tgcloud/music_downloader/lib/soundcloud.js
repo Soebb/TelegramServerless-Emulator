@@ -1,0 +1,32 @@
+import { fetch } from 'sdk';
+export async function soundcloudTrack(url) {
+  const page=await fetch('https://soundcloud.com/');
+  if(!page.ok) throw new Error('SoundCloud page unavailable');
+  const html=await page.text();
+  const scripts=[...html.matchAll(/https:\/\/a-v2\.sndcdn\.com\/assets\/[a-zA-Z0-9._-]+\.js/g)];
+  let id;
+  for(const m of scripts.reverse().slice(0,12)){
+    const r=await fetch(m[0]); if(!r.ok) continue;
+    const match=(await r.text()).match(/client_id\s*[:=]\s*["']([a-zA-Z0-9]{32})["']/);
+    if(match){id=match[1];break;}
+  }
+  if(!id) throw new Error('Public client ID not found');
+  const q='client_id='+encodeURIComponent(id);
+  const r=await fetch('https://api-v2.soundcloud.com/resolve?url='+encodeURIComponent(url)+'&'+q);
+  if(!r.ok) throw new Error('Resolve HTTP '+r.status);
+  const t=await r.json();
+  if(t.kind!=='track') throw new Error('Not a track');
+  const s=(t.media?.transcodings||[]).find(x=>x.format?.protocol==='progressive'&&x.format?.mime_type==='audio/mpeg');
+  if(!s) throw new Error('No progressive MP3');
+  const u=new URL(s.url);
+  if(u.protocol!=='https:'||u.hostname!=='api-v2.soundcloud.com') throw new Error('Unexpected endpoint');
+  u.searchParams.set('client_id',id);
+  const sr=await fetch(u.toString()); if(!sr.ok) throw new Error('Stream HTTP '+sr.status);
+  const m=new URL((await sr.json()).url);
+  if(m.protocol!=='https:'||!m.hostname.endsWith('.sndcdn.com')) throw new Error('Unexpected media host');
+  const a=await fetch(m.toString()); if(!a.ok) throw new Error('Audio HTTP '+a.status);
+  let n=0; const parts=[];
+  for await(const p of a.body){n+=p.length;if(n>30*1024*1024)throw new Error('Audio too large');parts.push(p);}
+  const bytes=new Uint8Array(n);let i=0;for(const p of parts){bytes.set(p,i);i+=p.length;}
+  return {bytes,title:String(t.title||'Track'),artist:String(t.user?.username||'Unknown'),artwork:t.artwork_url};
+}
