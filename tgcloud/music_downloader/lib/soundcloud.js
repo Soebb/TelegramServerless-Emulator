@@ -26,7 +26,10 @@ export async function soundcloudTrack(url) {
   const t=await r.json();
   if(t.kind!=='track') throw new Error('Not a track');
   const s=(t.media?.transcodings||[]).find(x=>x.format?.protocol==='progressive'&&x.format?.mime_type==='audio/mpeg');
-  if(!s) throw new Error('No progressive MP3');
+  if(!s) {
+    const formats=(t.media?.transcodings||[]).map(x=>`${x.format?.protocol||'unknown'}:${x.format?.mime_type||'unknown'}`);
+    throw new Error('No progressive MP3; available formats: '+(formats.join(', ')||'none'));
+  }
   const u=new URL(s.url);
   if(u.protocol!=='https:'||u.hostname!=='api-v2.soundcloud.com') throw new Error('Unexpected endpoint');
   u.searchParams.set('client_id',id);
