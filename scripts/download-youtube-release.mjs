@@ -1,0 +1,12 @@
+import { invoke } from '../src/runtime.js';
+import { InputFile, createFetch } from '../src/http.js';
+import { writeFile, mkdir } from 'node:fs/promises';
+const url=process.env.TRACK_URL;
+if(!url||!/^https:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\//i.test(url))throw Error('A public HTTPS YouTube video URL is required');
+let audio,error;
+const api={async sendAudio(p){if(audio)throw Error('Multiple audio files');audio=p.audio;return{message_id:1}},async sendMessage(p){error=p.text;return{message_id:1}}};
+await invoke('tgcloud','music_downloader/handlers/message',{chat:{id:1},text:url},{api:{api,InputFile,fetch:createFetch()}});
+if(!(audio instanceof InputFile)||!audio.bytes.length)throw Error(error||'No audio returned');
+if(audio.filename!=='track.m4a')throw Error('Unexpected YouTube output format: '+audio.filename);
+await mkdir('release-output',{recursive:true});await writeFile('release-output/track.m4a',audio.bytes);
+console.log('Prepared track.m4a:',audio.bytes.length,'bytes');
