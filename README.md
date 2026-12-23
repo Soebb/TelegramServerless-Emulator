@@ -121,16 +121,16 @@ The workflow must exist on the default branch to appear in the Actions menu; sel
 
 ## Music Downloader / SoundCloud release
 
-Snapshot of [music-downloader](https://github.com/Soebb/TG-Serverless-Bots/tree/main/music-downloader) under `tgcloud/music_downloader/`. The handler downloads public SoundCloud progressive MP3 streams, adds title, artist and optional artwork, and sends audio. YouTube remains an oEmbed metadata probe; conversion and YouTube audio downloading are not implemented.
+Snapshot of [music-downloader](https://github.com/Soebb/TG-Serverless-Bots/tree/main/music-downloader) under `tgcloud/music_downloader/`. The handler downloads public SoundCloud progressive MP3 streams or supported HLS AAC streams, adds title and artist metadata where supported, and sends audio. YouTube remains an oEmbed metadata probe; conversion and YouTube audio downloading are not implemented.
 
 - `npm test` includes mocked SoundCloud audio and metadata tests.
 - Run **SoundCloud Music Download to Release** in Actions, select this branch, and enter a public SoundCloud track URL in `track_url`. The workflow runs the handler on the GitHub runner, captures its simulated sendAudio payload and publishes `track.mp3` as a GitHub Release asset. No bot token or Actions artifact is needed. Each run creates a separate release. Use only content you have permission to download.
 - The workflow needs contents:write and repository Actions permissions that allow release creation. The workflow must exist on the default branch to appear in the Actions menu.
-- SoundCloud may block runner requests or lack a progressive MP3 stream. This is a local emulator test, not proof of official Telegram Serverless compatibility. No real Telegram message is sent.
+- SoundCloud may block runner requests or lack a progressive MP3 stream. The resolver accepts HTTPS media URLs on SoundCloud's sndcdn.com and soundcloud.cloud domains. This is a local emulator test, not proof of official Telegram Serverless compatibility. No real Telegram message is sent.
 
 ## SoundCloud diagnostics
 
-When no progressive MP3 stream is available, the handler reports the available stream protocols and MIME types in its error message. HLS conversion is not yet implemented. Run SoundCloud Music Download to Release on the `initial-emulator` branch with a public track URL to inspect the result.
+When no supported stream is available, the handler reports the available stream protocols and MIME types in its error message. Run SoundCloud Music Download to Release on the `initial-emulator` branch with a public track URL to inspect the result.
 
 
 ### SoundCloud HLS fallback
