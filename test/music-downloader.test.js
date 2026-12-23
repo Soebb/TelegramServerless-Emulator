@@ -35,7 +35,7 @@ test('probe and metadata fallback',async()=>{
  const fetch=async()=>({ok:true,async json(){return {title:'Track',author_name:'Artist'};}});
  const run=text=>invoke('tgcloud','music_downloader/handlers/message',{chat:{id:42},text},{api:{api,fetch,InputFile}});
  await run('/probe');assert.match(sent.at(-1).text,/WebAssembly/);
- await run('https://youtu.be/example');assert.match(sent.at(-1).text,/metadata test succeeded/);
+ await run('http://youtu.be/example');assert.match(sent.at(-1).text,/metadata test succeeded/);
 });
 
 test('SoundCloud HLS fragmented MP4 fallback', async()=>{
