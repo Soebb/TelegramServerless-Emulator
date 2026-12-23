@@ -76,3 +76,13 @@ Copied the JavaScript handler and ID3 library from [MusicEditorBot / telegram-se
 ### Artwork and recovery tests
 
 `test/music-editor-artwork.test.js` adds synthetic JPEG/PNG artwork replacement and preservation, unchanged audio payload, invalid input rejection, a cover-upload conversation, and retry after a failed download. These tests use mock bytes, not playable audio or actual Telegram files. Run `npm test` (Node 22). The GitHub Actions run for this change is queued; check the Actions tab for its result. The emulator's nested `music_editor/` entry namespace is a test-harness convention, not a Telegram deployment layout.
+
+## Real MP3 test via GitHub Releases
+
+The manual **Edit MP3 and publish release** workflow downloads an MP3 from an existing release, edits ID3 tags using the same library as the imported MusicEditorBot, and publishes `edited.mp3` as a new release asset. It does not use Actions artifacts or the Telegram API.
+
+1. Create a release in this repository with a tag such as `audio-input` and attach your own MP3 as `song.mp3`. Optionally attach a cover as `cover.jpg` or `cover.png`. Use simple ASCII filenames (letters, digits, dots, underscores and hyphens).
+2. Open Actions and select **Edit MP3 and publish release**, then **Run workflow**. Select the branch containing the workflow and enter the source tag, asset filename, title and artist. Leave cover_asset blank to preserve existing artwork.
+3. After completion, open Releases and download `edited.mp3` from the new `edited-audio-<run-id>-<attempt>` release.
+
+GitHub only exposes manually dispatched workflows once the workflow file exists on the default branch. If it is not visible, merge this branch into the default branch first. The workflow needs contents:write permission; repository or organization policy may restrict it. Only use audio you have permission to upload; release assets are public in public repositories. The script supports MP3 files up to 20 MiB and covers up to 5 MiB. Unsupported ID3 flags or versions are rejected. This tests the tag library, not a live Telegram bot or official serverless runtime.
