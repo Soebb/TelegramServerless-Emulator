@@ -43,3 +43,14 @@ The Node VM is **not a security boundary**. Run only trusted bot code. Mock outp
 - This is a local approximation, not the official runtime. File upload uses Node's multipart implementation; it is not guaranteed to be fully streaming. No persistent server or automatic webhook is provided.
 
 Example: `import { fetch, InputFile } from 'sdk';` then `const r = await fetch(url); const bytes = await r.body.bytes();` and `new InputFile(bytes, 'audio.mp3', { type: 'audio/mpeg' })`.
+
+## FloodWait and mock scenarios
+
+`withFloodWait` from `sdk/retry` is an emulator extension, not an official SDK API. It retries only errors with code 429 and a valid retry_after, with bounded retries and wait duration. Use explicitly around safe operations; other errors propagate.
+
+```js
+import { withFloodWait } from 'sdk/retry';
+await withFloodWait(() => api.sendMessage({ chat_id, text: 'Hello' }));
+```
+
+The host-side `src/mock-bot.js` fixture supports deterministic failures and file lookup. Tests cover simulated audio uploads, missing files and retry limits. These are unit scenarios, not full MusicEditorBot or FileSearchBot integration tests. No real Telegram messages are sent by these tests.
