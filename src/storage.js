@@ -32,7 +32,7 @@ export function storage(filename = ':memory:', clock = () => Date.now()) {
       async add(k,v,opts) { if (read(k) !== null) return false; write(k,v,opts); return true; },
       async replace(k,v,opts) { if (read(k) === null) return false; write(k,v,opts); return true; },
       async delete(k) { if (read(k) === null) return false; db.prepare('DELETE FROM _emu_kv WHERE space=? AND key=?').run(space,k); return true; },
-      async compareAndSwap(k,expected,v,opts) { const current = read(k); if (!isDeepStrictEqual(current,expected)) return {ok:false,value:current}; write(k,v,opts); return {ok:true,value:v}; },
+      async compareAndSwap(k,expected,v,opts) { const current = read(k); if (!isDeepStrictEqual(current, JSON.parse(JSON.stringify(expected ?? null)))) return {ok:false,value:current}; write(k,v,opts); return {ok:true,value:v}; },
       async incr(k,delta=1,opts={}) {
         const old = read(k);
         if (old === null && opts.create === false) return null;
