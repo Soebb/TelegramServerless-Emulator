@@ -55,3 +55,33 @@ test('SoundCloud HLS fragmented MP4 fallback', async()=>{
  assert.equal(sent[0].audio.filename,'track.m4a');
  assert.deepEqual([...sent[0].audio.bytes],[1,2]);
 });
+
+
+test('YouTube handler downloads direct AAC and sends M4A with metadata', async()=>{
+ const sent=[],audio=Uint8Array.of(0,0,0,24,102,116,121,112);
+ const headers={get(name){return name==='content-type'?'audio/mp4':null}};
+ const fetch=async(url,options={})=>{
+  if(url==='https://www.youtube.com/watch?v=abcdefghijk')return{ok:true,async text(){return '"INNERTUBE_API_KEY":"test-key","INNERTUBE_CLIENT_VERSION":"test-version"'}};
+  if(url.startsWith('https://www.youtube.com/youtubei/v1/player?'))return{ok:true,async json(){return{playabilityStatus:{status:'OK'},videoDetails:{title:'Test Song',author:'Test Artist'},streamingData:{adaptiveFormats:[{url:'https://rr1---sn.googlevideo.com/audio',mimeType:'audio/mp4; codecs="mp4a.40.2"',bitrate:128000}]}}}};
+  if(url==='https://rr1---sn.googlevideo.com/audio')return{ok:true,headers,body:{async *[Symbol.asyncIterator](){yield audio}}};
+  if(url==='https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg')return{ok:true,headers:{get(){return'image/jpeg'}},body:{async *[Symbol.asyncIterator](){yield Uint8Array.of(1,2,3)}}};
+  throw Error('Unexpected URL '+url+' '+options.method);
+ };
+ const api={async sendAudio(p){sent.push(p)},async sendMessage(p){sent.push(p)}};
+ await invoke('tgcloud','music_downloader/handlers/message',{chat:{id:42},text:'https://youtu.be/abcdefghijk'},{api:{api,fetch,InputFile}});
+ assert.equal(sent.length,1);
+ assert.ok(sent[0].audio instanceof InputFile,JSON.stringify(sent[0]));
+ assert.equal(sent[0].audio.filename,'track.m4a');
+ assert.deepEqual([...sent[0].audio.bytes],[...audio]);
+ assert.equal(sent[0].title,'Test Song');
+ assert.equal(sent[0].performer,'Test Artist');
+ assert.ok(sent[0].thumbnail instanceof InputFile);
+});
+
+test('YouTube URL parser accepts watch, shorts and music links but rejects invalid hosts',async()=>{
+ const {youtubeVideoId}=await import('../tgcloud/music_downloader/lib/youtube.js');
+ assert.equal(youtubeVideoId('https://www.youtube.com/watch?v=abcdefghijk'),'abcdefghijk');
+ assert.equal(youtubeVideoId('https://youtube.com/shorts/abcdefghijk'),'abcdefghijk');
+ assert.equal(youtubeVideoId('https://music.youtube.com/watch?v=abcdefghijk'),'abcdefghijk');
+ assert.throws(()=>youtubeVideoId('https://evil.example/watch?v=abcdefghijk'),/Unsupported YouTube host/);
+});
