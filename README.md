@@ -72,3 +72,7 @@ The music example stores a title and sends supplied bytes; it does not edit actu
 Copied the JavaScript handler and ID3 library from [MusicEditorBot / telegram-serverless](https://github.com/Soebb/MusicEditorBot/tree/telegram-serverless) into `tgcloud/music_editor/`. This is a snapshot, not an automatic sync. The original repository is unchanged.
 
 `test/music-editor.test.js` exercises the conversation using an in-memory KV store, synthetic MP3 bytes and a mock API, including cancellation and output ID3 header. Run `npm test` with Node 22. This is not a real audio playback or Telegram integration test; artwork and real file downloads still need coverage. The imported handler is intended for mock testing: the default CLI does not supply downloadable fixture files. No live bot token is required for these tests.
+
+### Artwork and recovery tests
+
+`test/music-editor-artwork.test.js` adds synthetic JPEG/PNG artwork replacement and preservation, unchanged audio payload, invalid input rejection, a cover-upload conversation, and retry after a failed download. These tests use mock bytes, not playable audio or actual Telegram files. Run `npm test` (Node 22). The GitHub Actions run for this change is queued; check the Actions tab for its result. The emulator's nested `music_editor/` entry namespace is a test-harness convention, not a Telegram deployment layout.
