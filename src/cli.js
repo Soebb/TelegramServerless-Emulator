@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import { invoke } from './runtime.js';
 import { storage } from './storage.js';
 import * as query from './query.js';
+import { withFloodWait } from './retry.js';
 import { createFetch, InputFile, FormData } from './http.js';
 import { botApi, BotApiError } from './bot-api.js';
 import { taskQueue, TaskError } from './tasks.js';
@@ -11,8 +12,8 @@ const s = storage('.tgcloud/emulator.sqlite');
 const api = botApi({ token: process.env.BOT_TOKEN });
 const fetch = createFetch();
 const tasks = taskQueue(s.db, 'tgcloud');
-const sdk = { api, fetch, InputFile, FormData, BotApiError, db: query.queryDb(s.db), kv: s.kv, cache: s.cache, tasks, TaskError };
-const modules = { 'sdk/db': Object.fromEntries(Object.entries(query).filter(([k]) => !['queryDb','migrate'].includes(k))), 'sdk/api': { api, BotApiError }, 'sdk/fetch': { fetch, InputFile, FormData }, 'sdk/tasks': { tasks, TaskError } };
+const sdk = { withFloodWait, api, fetch, InputFile, FormData, BotApiError, db: query.queryDb(s.db), kv: s.kv, cache: s.cache, tasks, TaskError };
+const modules = { 'sdk/db': Object.fromEntries(Object.entries(query).filter(([k]) => !['queryDb','migrate'].includes(k))), 'sdk/api': { api, BotApiError }, 'sdk/fetch': { fetch, InputFile, FormData }, 'sdk/retry': { withFloodWait }, 'sdk/tasks': { tasks, TaskError } };
 const run = (entry, payload, ctx={}) => invoke('tgcloud',entry,payload,{api:sdk,modules,ctx,update:entry.startsWith('handlers/') ? { [entry.split('/')[1]]:payload } : {}});
 try {
   if (name === 'migrate') {
