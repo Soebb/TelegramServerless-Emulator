@@ -45,12 +45,13 @@ test('SoundCloud HLS fragmented MP4 fallback', async()=>{
   if(url.endsWith('/test.js'))return {ok:true,async text(){return 'client_id:"'+id+'"';}};
   if(url.includes('/resolve?'))return {ok:true,async json(){return {kind:'track',title:'Song',user:{username:'Artist'},media:{transcodings:[{url:'https://api-v2.soundcloud.com/stream',format:{protocol:'hls',mime_type:'audio/mp4; codecs="mp4a.40.2"'}}]}};}};
   if(url.includes('/stream?'))return {ok:true,async json(){return {url:'https://media.sndcdn.com/list.m3u8'};}};
-  if(url.endsWith('/list.m3u8'))return {ok:true,async text(){return '#EXTM3U\\n#EXT-X-MAP:URI="init.mp4"\\n#EXTINF:2,\\npart.m4s\\n#EXT-X-ENDLIST';}};
+  if(url.endsWith('/list.m3u8'))return {ok:true,async text(){return '#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n#EXTINF:2,\npart.m4s\n#EXT-X-ENDLIST';}};
   if(url.endsWith('/init.mp4')||url.endsWith('/part.m4s'))return {ok:true,body:{async *[Symbol.asyncIterator](){yield Uint8Array.of(url.endsWith('/init.mp4')?1:2);}}};
   throw Error('Unexpected URL '+url);
  };
  const api={async sendAudio(p){sent.push(p);},async sendMessage(p){sent.push(p);}};
  await invoke('tgcloud','music_downloader/handlers/message',{chat:{id:42},text:'https://soundcloud.com/artist/track'},{api:{api,fetch,InputFile}});
- assert.equal(sent[0].audio.filename,'track.m4a',JSON.stringify(sent[0]));
+ assert.ok(sent[0]?.audio instanceof InputFile,JSON.stringify(sent[0]));
+ assert.equal(sent[0].audio.filename,'track.m4a');
  assert.deepEqual([...sent[0].audio.bytes],[1,2]);
 });
