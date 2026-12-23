@@ -1,7 +1,7 @@
 import { fetch } from 'sdk';
 
 const LIMIT = 30 * 1000 * 1000;
-const ID = /^[\\w-]{11}$/;
+const ID = /^[\w-]{11}$/;
 
 // These are public, unauthenticated InnerTube client contexts. They are
 // compatibility fallbacks, not an attempt to impersonate an authenticated user.
@@ -64,7 +64,7 @@ export function youtubeVideoId(input) {
   if (host === 'youtu.be') id = u.pathname.split('/').filter(Boolean)[0] || '';
   else if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com'].includes(host)) {
     if (u.pathname === '/watch') id = u.searchParams.get('v') || '';
-    else id = u.pathname.match(/^\\/(?:shorts|embed|live)\\/([\\w-]{11})(?:\\/|$)/)?.[1] || '';
+    else id = u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]{11})(?:\/|$)/)?.[1] || '';
   } else throw Error('Unsupported YouTube host');
 
   if (!ID.test(id)) throw Error('Could not find a valid YouTube video ID');
@@ -72,7 +72,7 @@ export function youtubeVideoId(input) {
 }
 
 function config(html, key) {
-  const match = html.match(new RegExp('"' + key + '"\\\\s*:\\\\s*"([^"]+)"'));
+  const match = html.match(new RegExp('"' + key + '"\\s*:\\s*"([^"]+)"'));
   return match?.[1] || '';
 }
 
@@ -109,7 +109,7 @@ function audioFormats(player) {
   ]
     .filter(format =>
       typeof format.url === 'string' &&
-      /^audio\\/mp4(?:;|$)/i.test(format.mimeType || '') &&
+      /^audio\/mp4(?:;|$)/i.test(format.mimeType || '') &&
       Number(format.bitrate) > 0,
     )
     .sort((a, b) => b.bitrate - a.bitrate);
@@ -220,7 +220,7 @@ export async function youtubeTrack(input) {
       if (!response.ok) throw Error('Audio stream HTTP ' + response.status);
 
       const type = response.headers.get('content-type') || '';
-      if (!/^audio\\/mp4(?:;|$)/i.test(type) && !/^application\\/octet-stream/i.test(type)) {
+      if (!/^audio\/mp4(?:;|$)/i.test(type) && !/^application\/octet-stream/i.test(type)) {
         throw Error('Unexpected audio content type: ' + type);
       }
 
