@@ -54,3 +54,15 @@ await withFloodWait(() => api.sendMessage({ chat_id, text: 'Hello' }));
 ```
 
 The host-side `src/mock-bot.js` fixture supports deterministic failures and file lookup. Tests cover simulated audio uploads, missing files and retry limits. These are unit scenarios, not full MusicEditorBot or FileSearchBot integration tests. No real Telegram messages are sent by these tests.
+
+## Example bot scenarios
+
+Two illustrative handlers exercise SQLite and the mock API:
+
+```sh
+npm run run -- handlers/music_demo '{"chat_id":1,"file_id":"f","title":"Song","bytes":[1,2]}'
+npm run run -- handlers/search_demo '{"file_id":"f","caption":"Song"}'
+npm run run -- handlers/search_demo '{"chat_id":1,"query":"Song"}'
+```
+
+The music example stores a title and sends supplied bytes; it does not edit actual audio tags. The search example indexes supplied file IDs and captions, not channel history. These are synthetic examples, not ports of MusicEditorBot or FileSearchBot. With BOT_TOKEN set, sending is live; use only a test bot. The demo tests use an in-memory database and mock API.
