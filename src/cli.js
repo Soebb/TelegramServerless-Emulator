@@ -15,7 +15,11 @@ const sdk = { api, db: query.queryDb(s.db), kv: s.kv, cache: s.cache, tasks, Tas
 const modules = { 'sdk/db': Object.fromEntries(Object.entries(query).filter(([k]) => !['queryDb','migrate'].includes(k))), 'sdk/api': { api }, 'sdk/tasks': { tasks, TaskError } };
 const run = (entry, payload, ctx={}) => invoke('tgcloud',entry,payload,{api:sdk,modules,ctx,update:entry.startsWith('handlers/') ? { [entry.split('/')[1]]:payload } : {}});
 try {
-  if (name === 'tasks:drain') console.log(JSON.stringify(await tasks.drain(run)));
+  if (name === 'migrate') {
+    const schema = await invoke('tgcloud','schema',{}, {api:sdk,modules});
+    for (const t of Object.values(schema)) if (t?._cols && t?._name) query.migrate(s.db,t);
+    console.log('Created missing tables and indexes; existing tables are not altered.');
+  } else if (name === 'tasks:drain') console.log(JSON.stringify(await tasks.drain(run)));
   else {
     const result = await run(name, JSON.parse(json));
     if (result !== undefined) console.log(JSON.stringify(result));
