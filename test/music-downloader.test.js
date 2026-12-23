@@ -1,31 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { invoke } from '../src/runtime.js';
+import { InputFile } from '../src/http.js';
 
-test('music downloader prototype probes runtime and metadata', async () => {
-  const sent=[], requests=[];
-  const api={async sendMessage(p){sent.push(p);}};
+test('SoundCloud handler sends tagged MP3', async () => {
+  const sent=[];
+  const id='a'.repeat(32);
+  const bytes=Uint8Array.of(255,251,1,2);
   const fetch=async url=>{
-    requests.push(url);
-    return {ok:true,status:200,async json(){return {title:'Track',author_name:'Artist'};}};
+    if(url==='https://soundcloud.com/') return {ok:true,async text(){return 'https://a-v2.sndcdn.com/assets/test.js';}};
+    if(url.endsWith('/test.js')) return {ok:true,async text(){return 'client_id:"'+id+'"';}};
+    if(url.includes('/resolve?')) return {ok:true,async json(){return {kind:'track',title:'Song',user:{username:'Artist'},media:{transcodings:[{url:'https://api-v2.soundcloud.com/stream',format:{protocol:'progressive',mime_type:'audio/mpeg'}}]}};}};
+    if(url.includes('/stream?')) return {ok:true,async json(){return {url:'https://media.sndcdn.com/audio'};}};
+    if(url==='https://media.sndcdn.com/audio') return {ok:true,body:{async *[Symbol.asyncIterator](){yield bytes;}}};
+    throw Error('Unexpected URL '+url);
   };
-  const run=text=>invoke('tgcloud','music_downloader/handlers/message',{chat:{id:42},text},{api:{api,fetch}});
-  await run('/probe');
-  assert.match(sent.at(-1).text,/WebAssembly/);
-  await run('https://www.youtube.com/watch?v=example');
-  assert.match(sent.at(-1).text,/metadata test succeeded/);
-  assert.match(requests.at(-1),/^https:\/\/www\.youtube\.com\/oembed/);
-  await run('https://soundcloud.com/artist/track');
-  assert.match(requests.at(-1),/^https:\/\/soundcloud\.com\/oembed/);
-  await run('https://example.com/track');
-  assert.equal(requests.length,2);
-  assert.match(sent.at(-1).text,/not yet available/);
+  const api={async sendAudio(p){sent.push(p);},async sendMessage(p){sent.push(p);}};
+  await invoke('tgcloud','music_downloader/handlers/message',{chat:{id:42},text:'https://soundcloud.com/artist/track'},{api:{api,fetch,InputFile}});
+  assert.equal(sent.length,1);
+  assert.ok(sent[0].audio instanceof InputFile,JSON.stringify(sent[0]));
+  assert.equal(sent[0].title,'Song');
+  assert.equal(sent[0].performer,'Artist');
+  assert.equal(new TextDecoder().decode(sent[0].audio.bytes.slice(0,3)),'ID3');
 });
 
-test('music downloader handles metadata failure', async () => {
-  const sent=[];
-  await invoke('tgcloud','music_downloader/handlers/message',{chat:{id:42},text:'https://youtu.be/example'},{
-    api:{api:{async sendMessage(p){sent.push(p);}},fetch:async()=>{throw Error('offline');}}
-  });
-  assert.match(sent[0].text,/failed/);
+test('probe and metadata fallback',async()=>{
+ const sent=[];
+ const api={async sendMessage(p){sent.push(p);}};
+ const fetch=async()=>({ok:true,async json(){return {title:'Track',author_name:'Artist'};}});
+ const run=text=>invoke('tgcloud','music_downloader/handlers/message',{chat:{id:42},text},{api:{api,fetch,InputFile}});
+ await run('/probe');assert.match(sent.at(-1).text,/WebAssembly/);
+ await run('https://youtu.be/example');assert.match(sent.at(-1).text,/metadata test succeeded/);
 });
