@@ -57,7 +57,9 @@ The host-side `src/mock-bot.js` fixture supports deterministic failures and file
 
 ## Example bot scenarios
 
-Two illustrative handlers exercise SQLite and the mock API:
+### Synthetic demos
+
+The following two illustrative handlers exercise SQLite and the mock API:
 
 ```sh
 npm run run -- handlers/music_demo '{"chat_id":1,"file_id":"f","title":"Song","bytes":[1,2]}'
@@ -65,7 +67,15 @@ npm run run -- handlers/search_demo '{"file_id":"f","caption":"Song"}'
 npm run run -- handlers/search_demo '{"chat_id":1,"query":"Song"}'
 ```
 
-The music example stores a title and sends supplied bytes; it does not edit actual audio tags. The search example indexes supplied file IDs and captions, not channel history. These are synthetic examples, not ports of MusicEditorBot or FileSearchBot. With BOT_TOKEN set, sending is live; use only a test bot. The demo tests use an in-memory database and mock API.
+The music demo stores a title and sends supplied bytes; it does not edit tags. The search demo indexes supplied file IDs and captions, not channel history. These are synthetic examples, not ports of the real bots. With BOT_TOKEN set, sending is live; use only a test bot. Demo tests use an in-memory database and mock API.
+
+### Imported bot scenarios
+
+- **MusicEditorBot** — `tgcloud/music_editor/`: simulated conversation, ID3 editing, cancellation, artwork and recovery tests. See the MusicEditorBot and real MP3 release sections below.
+- **Movie Search** — `tgcloud/movie_search/`: mock inline search and historical indexing, including FloodWait and missing messages. See the Movie-Search-bot and Live Channel Index Test sections below.
+- **Music Downloader** — `tgcloud/music_downloader/`: prototype for YouTube and SoundCloud metadata via oEmbed and the `/probe` runtime check. Mock tests and a manual live metadata workflow are available; audio download, conversion and tagging integration are not implemented. See the Music Downloader prototype section below.
+
+Run `npm test` with Node.js 22 for the automated mock tests. Live workflows are separate from the unit tests and do not establish compatibility with the official Telegram Serverless runtime.
 
 ## Imported MusicEditorBot experiment
 
