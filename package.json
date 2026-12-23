@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --experimental-vm-modules --test",
+    "test": "node --experimental-vm-modules --test test/*.test.js",
     "run": "node --experimental-vm-modules src/cli.js"
   }
 }
