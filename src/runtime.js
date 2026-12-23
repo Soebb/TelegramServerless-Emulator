@@ -5,7 +5,7 @@ import path from 'node:path';
 // Trusted development code only: node:vm is not a security boundary.
 export async function invoke(root, name, payload, { update = {}, api = {}, modules = {}, log = console, ctx = {} } = {}) {
   root = path.resolve(root);
-  if (name !== 'schema' && !/^(?:music_editor\/)?(handlers|tasks|endpoints)\/[A-Za-z0-9_]+$/.test(name)) throw Error('Invalid entry name');
+  if (name !== 'schema' && name !== 'movie_search/schema' && !/^(?:(?:music_editor|movie_search)\/)?(handlers|tasks|endpoints)\/[A-Za-z0-9_]+$/.test(name)) throw Error('Invalid entry name');
   const context = vm.createContext({ console: log, TextEncoder, TextDecoder, Uint8Array, URL });
   const cache = new Map();
   for (const [id, exports] of Object.entries({ sdk: api, ...modules })) {
@@ -28,7 +28,7 @@ export async function invoke(root, name, payload, { update = {}, api = {}, modul
     return load(path.resolve(path.dirname(parent.identifier), specifier));
   });
   await entry.evaluate();
-  if (name === 'schema') return entry.namespace;
+  if (name === 'schema' || name === 'movie_search/schema') return entry.namespace;
   if (typeof entry.namespace.default !== 'function') throw Error('Missing default handler');
   return entry.namespace.default(payload, { update, ...ctx });
 }
