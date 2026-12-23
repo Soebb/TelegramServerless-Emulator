@@ -22,8 +22,8 @@ export default async function(message){
      }
     }
    }catch{artwork=undefined;}}
-   const bytes=editMp3(t.bytes,{title:t.title,artist:t.artist,artwork,mime});
-   await api.sendAudio({chat_id,audio:new InputFile(bytes,'track.mp3',{type:'audio/mpeg'}),title:t.title.slice(0,64),performer:t.artist.slice(0,64)});
+   const bytes=t.format==='m4a'?t.bytes:editMp3(t.bytes,{title:t.title,artist:t.artist,artwork,mime});
+   await api.sendAudio({chat_id,audio:new InputFile(bytes,t.format==='m4a'?'track.m4a':'track.mp3',{type:t.format==='m4a'?'audio/mp4':'audio/mpeg'}),title:t.title.slice(0,64),performer:t.artist.slice(0,64)});
   }catch(e){await api.sendMessage({chat_id,text:'SoundCloud test failed: '+String(e.message||e).slice(0,300)});}
   return;
  }
