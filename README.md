@@ -100,3 +100,11 @@ Snapshot of [Movie-Search-bot / telegram-serverless](https://github.com/Soebb/Mo
 ### Historical indexing simulation
 
 `test/movie-indexing.test.js` uses a temporary copy with test admin/channel IDs, a simulated clock and mock Telegram API. It exercises /index, forwarded channel origin, a 429 retry_after, a missing message, temporary message deletion, task completion and inline search. Run `npm test` on Node 22. Tasks require explicit draining and time advancement in the simulator; no real messages are forwarded. The test does not establish compatibility with the official Telegram runtime.
+
+## Live Channel Index Test
+
+Manual workflow **Live Channel Index Test** runs a bounded Movie Search history scan against the real Telegram Bot API. Use a separate test bot, add it as channel admin and start a private chat with it first. Set repository Actions secret `BOT_TOKEN` to the test bot token. Never put the token in inputs or code.
+
+On the Actions tab select the workflow and enter numeric channel ID (e.g. -100...), your numeric user ID, latest post ID, and maximum number of consecutive recent IDs (1–100, default 10). Forward a channel post to your bot to identify the original post ID; use a post with forwarding enabled. The workflow simulates the initial command and forward origin, then really forwards historical posts to your private chat and deletes the temporary copies. It sends setup messages to that chat. It scans at most the specified number of IDs, skips missing posts and waits on 429. It may take several minutes; timeout is 30 minutes. Use a small range first. The database is in memory and is discarded at the end; no database or token is published. Logs show progress and counts, not media contents. A successful run with zero media does not prove media indexing worked.
+
+The workflow must exist on the default branch to appear in the Actions menu; select the branch containing the code when dispatching. This is a live Bot API test in the emulator, not the official Telegram Serverless runtime. It does not test receiving real updates or persist the index across runs.
