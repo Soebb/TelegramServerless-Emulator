@@ -1,31 +1,33 @@
 # TelegramServerless-Emulator
 
-Unofficial development harness inspired by [Telegram Serverless](https://core.telegram.org/bots/serverless/). This is an early prototype, not an exact implementation or a hosting service.
+Unofficial local test harness inspired by [Telegram Serverless](https://core.telegram.org/bots/serverless/). This is a partial prototype, not an exact implementation or a hosting service. Based on the public documentation; actual platform compatibility requires testing with official access.
 
 ## Run
 
-Requires Node.js 22. No npm dependencies.
+Node.js 22 (current release) required. No npm dependencies.
 
 ```sh
 npm test
 npm run run -- handlers/message '{"chat":{"id":42},"text":"hello"}'
+npm run run -- tasks/reminder '{"chatId":42,"text":"hello"}'
+npm run run -- tasks:drain
 ```
 
-The CLI prints simulated API calls; it does not contact Telegram or require a bot token.
+The CLI prints simulated API calls; it does not contact Telegram or require a bot token. Local state is stored in `.tgcloud/emulator.sqlite` (git ignored). Delete that file to reset local state. Tasks are drained explicitly, not by a persistent worker; a drain processes one batch of due tasks, at most once. A failed task is recorded, not retried. GitHub Actions runners are ephemeral unless state is explicitly persisted.
 
 ## Implemented
 
-- Load JavaScript ES modules from `tgcloud/` using V8's Node VM module API.
-- Invoke a default handler with a payload and `ctx.update`.
-- Inject a mock `sdk` module; the example implements `api.sendMessage`.
-- Resolve relative imports with explicit .js extensions; reject other imports.
-- GitHub Actions runs the unit tests on pushes, pull requests and manual dispatch.
+- V8 via Node VM modules; default handlers, tasks and endpoints; relative imports within the project.
+- SDK injection: mock `api`, raw SQLite `db` methods (`run`, `get`, `all`, `values`), parameterized `sql` template, basic `kv` and `cache` stores, `tasks.enqueue`.
+- SQLite-backed state, TTL, separate KV/cache namespaces, basic conditional writes and counters.
+- Local task queue with delay, due-time drain and failure recording.
+- GitHub Actions unit tests.
 
 ## Not implemented yet
 
-- Full SDK and its submodules, database DSL / SQLite, migrations, KV and cache.
-- Background tasks, schedules, endpoints, file transfer and network fetch.
-- Telegram API validation, real Telegram calls, quotas and platform-specific limits.
-- Full isolation, timing and runtime compatibility with Telegram.
+- Schema DSL (`table`, columns, query builder), migrations and full SDK compatibility.
+- KV listing, BigInt, distributed consistency, quotas and full error semantics.
+- Cron schedules, automatic task worker, full task limits and endpoint authentication.
+- HTTP fetch, file transfers, Bot API validation or real Telegram calls, platform quotas and full isolation.
 
-The Node VM is **not a security boundary**. Run only trusted bot code. Mock outputs are not proof that a bot will run on Telegram; test against the official platform when access becomes available.
+The Node VM is **not a security boundary**. Run only trusted bot code. Mock outputs are not proof that a bot will run on Telegram. Test against the official platform when access becomes available.
