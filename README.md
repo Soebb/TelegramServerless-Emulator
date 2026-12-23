@@ -131,3 +131,8 @@ Snapshot of [music-downloader](https://github.com/Soebb/TG-Serverless-Bots/tree/
 ## SoundCloud diagnostics
 
 When no progressive MP3 stream is available, the handler reports the available stream protocols and MIME types in its error message. HLS conversion is not yet implemented. Run SoundCloud Music Download to Release on the `initial-emulator` branch with a public track URL to inspect the result.
+
+
+### SoundCloud HLS fallback
+
+The downloader prefers progressive MP3. If unavailable, it can assemble unencrypted, finite HLS playlists with fragmented MP4 initialization segments into an M4A file (AAC audio), without FFmpeg. This is not MP3 conversion; ID3 tags and artwork are not embedded in M4A yet. MPEG-TS, encrypted/live HLS and unsupported initialization byte ranges are rejected explicitly. The release workflow publishes track.mp3 or track.m4a according to the stream. Maximum audio size: 30 MiB.
