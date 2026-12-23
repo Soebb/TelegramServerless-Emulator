@@ -84,7 +84,7 @@ function reasonOf(player) {
 }
 
 async function requestPlayer(id, key, client, webVersion) {
-  const context = structuredClone(client.context);
+  const context = { client: { ...client.context.client } };
   if (client.name === 'WEB') context.client.clientVersion = webVersion || '2.20261223.01.00';
 
   const response = await fetch(
