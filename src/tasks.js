@@ -22,7 +22,9 @@ export function taskQueue(db, root, clock = () => Date.now(), namespace = '') {
         const claimed=db.prepare("UPDATE _emu_tasks SET status='running' WHERE id=? AND status='pending'").run(row.id);
         if (!claimed.changes) continue;
         try {
-          await run('tasks/'+row.name,JSON.parse(row.input),{task:{name:row.name,enqueued_at:row.enqueued,run_at:row.due}});
+          const parts=row.name.split('/');
+          const entry=parts.length===2 ? parts[0]+'/tasks/'+parts[1] : 'tasks/'+row.name;
+          await run(entry,JSON.parse(row.input),{task:{name:parts.at(-1),enqueued_at:row.enqueued,run_at:row.due}});
           db.prepare("UPDATE _emu_tasks SET status='done' WHERE id=?").run(row.id);
           results.push({name:row.name,status:'done'});
         } catch(e) {
