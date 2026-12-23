@@ -26,7 +26,7 @@ test('schema and fluent queries with typed values and upsert', async () => {
     await db.update(users).set({active:false}).where(eq(users.id,first.id)).run();
     assert.equal((await db.select().from(users).where(eq(users.id,first.id)).get()).active,false);
     assert.equal((await db.select().from(users).orderBy(desc(users.id)).limit(1).all())[0].name,'Bob');
-    assert.equal((await db.get(sql`SELECT count(*) AS n FROM ${users.id} FROM users `)).n,2);
+    assert.equal((await db.get(sql`SELECT count(*) AS n FROM users WHERE ${users.id} > 0 `)).n,2);
     await db.delete(users).where(eq(users.id,first.id)).run();
     assert.equal(await db.$count(users),1);
   } finally { sqlite.close(); }
