@@ -8,6 +8,7 @@ test('SoundCloud handler sends tagged MP3', async () => {
   const id='a'.repeat(32);
   const bytes=Uint8Array.of(255,251,1,2);
   const fetch=async url=>{
+    if(url==='https://on.soundcloud.com/mHbEcio68u4bKpKeXT') return {ok:true,url:'https://soundcloud.com/artist/track'};
     if(url==='https://soundcloud.com/') return {ok:true,async text(){return 'https://a-v2.sndcdn.com/assets/test.js';}};
     if(url.endsWith('/test.js')) return {ok:true,async text(){return 'client_id:"'+id+'"';}};
     if(url.includes('/resolve?')) return {ok:true,async json(){return {kind:'track',title:'Song',user:{username:'Artist'},media:{transcodings:[{url:'https://api-v2.soundcloud.com/stream',format:{protocol:'progressive',mime_type:'audio/mpeg'}}]}};}};
@@ -22,6 +23,10 @@ test('SoundCloud handler sends tagged MP3', async () => {
   assert.equal(sent[0].title,'Song');
   assert.equal(sent[0].performer,'Artist');
   assert.equal(new TextDecoder().decode(sent[0].audio.bytes.slice(0,3)),'ID3');
+  sent.length=0;
+  await invoke('tgcloud','music_downloader/handlers/message',{chat:{id:42},text:'https://on.soundcloud.com/mHbEcio68u4bKpKeXT'},{api:{api,fetch,InputFile}});
+  assert.equal(sent.length,1);
+  assert.ok(sent[0].audio instanceof InputFile,JSON.stringify(sent[0]));
 });
 
 test('probe and metadata fallback',async()=>{
