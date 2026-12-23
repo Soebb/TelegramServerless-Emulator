@@ -1,5 +1,14 @@
 import { fetch } from 'sdk';
 export async function soundcloudTrack(url) {
+  const input=new URL(url);
+  if(input.protocol!=='https:' || !['on.soundcloud.com','soundcloud.com','www.soundcloud.com'].includes(input.hostname)) throw new Error('Invalid SoundCloud URL');
+  if(input.hostname==='on.soundcloud.com') {
+    const redirect=await fetch(input.toString());
+    if(!redirect.ok) throw new Error('Short link HTTP '+redirect.status);
+    const resolved=new URL(redirect.url);
+    if(resolved.protocol!=='https:' || !['soundcloud.com','www.soundcloud.com'].includes(resolved.hostname)) throw new Error('Unexpected short link destination');
+    url=resolved.toString();
+  }
   const page=await fetch('https://soundcloud.com/');
   if(!page.ok) throw new Error('SoundCloud page unavailable');
   const html=await page.text();
