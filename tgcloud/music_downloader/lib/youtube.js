@@ -117,8 +117,11 @@ function audioFormats(player) {
 
 function diagnosticError(attempts) {
   const summary = attempts.map(({ client, status, reason, error }) => {
-    const detail = error || reason || 'No direct AAC/MP4 format';
-    return client + '=' + status + (detail ? ' (' + detail + ')' : '');
+    const raw = error || reason || '';
+    const detail = /LOGIN_REQUIRED|sign in|not a bot|age verification/i.test(status + ' ' + raw)
+      ? 'anti-bot/sign-in'
+      : String(raw).slice(0, 42);
+    return client + '=' + status + (detail ? '(' + detail + ')' : '');
   }).join('; ');
 
   const blocked = attempts.some(item =>
@@ -128,16 +131,13 @@ function diagnosticError(attempts) {
 
   if (blocked) {
     return new Error(
-      'YouTube refused playback for the unauthenticated client requests. ' +
-      'This may be an IP/reputation restriction on the GitHub Actions runner; ' +
-      'it is not evidence that signature deciphering is needed. Per-client results: ' +
+      'YouTube denied unauthenticated playback; likely runner IP/reputation restriction, not a signature issue. Clients: ' +
       summary,
     );
   }
 
   return new Error(
-    'No client returned a directly downloadable AAC/MP4 stream. ' +
-    'Formats requiring signature deciphering or SABR are not supported. Per-client results: ' +
+    'No direct AAC/MP4 stream. Signature deciphering and SABR remain unsupported. Clients: ' +
     summary,
   );
 }
