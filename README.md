@@ -66,3 +66,9 @@ npm run run -- handlers/search_demo '{"chat_id":1,"query":"Song"}'
 ```
 
 The music example stores a title and sends supplied bytes; it does not edit actual audio tags. The search example indexes supplied file IDs and captions, not channel history. These are synthetic examples, not ports of MusicEditorBot or FileSearchBot. With BOT_TOKEN set, sending is live; use only a test bot. The demo tests use an in-memory database and mock API.
+
+## Imported MusicEditorBot experiment
+
+Copied the JavaScript handler and ID3 library from [MusicEditorBot / telegram-serverless](https://github.com/Soebb/MusicEditorBot/tree/telegram-serverless) into `tgcloud/music_editor/`. This is a snapshot, not an automatic sync. The original repository is unchanged.
+
+`test/music-editor.test.js` exercises the conversation using an in-memory KV store, synthetic MP3 bytes and a mock API, including cancellation and output ID3 header. Run `npm test` with Node 22. This is not a real audio playback or Telegram integration test; artwork and real file downloads still need coverage. The imported handler is intended for mock testing: the default CLI does not supply downloadable fixture files. No live bot token is required for these tests.
