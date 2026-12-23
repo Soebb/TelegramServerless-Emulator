@@ -73,7 +73,7 @@ The music demo stores a title and sends supplied bytes; it does not edit tags. T
 
 - **MusicEditorBot** — `tgcloud/music_editor/`: simulated conversation, ID3 editing, cancellation, artwork and recovery tests. See the MusicEditorBot and real MP3 release sections below.
 - **Movie Search** — `tgcloud/movie_search/`: mock inline search and historical indexing, including FloodWait and missing messages. See the Movie-Search-bot and Live Channel Index Test sections below.
-- **Music Downloader** — `tgcloud/music_downloader/`: prototype for YouTube and SoundCloud metadata via oEmbed and the `/probe` runtime check. Mock tests and a manual live metadata workflow are available; audio download, conversion and tagging integration are not implemented. See the Music Downloader prototype section below.
+- **Music Downloader** — `tgcloud/music_downloader/`: SoundCloud MP3 download and ID3 tagging; YouTube metadata only. See the SoundCloud release workflow below.
 
 Run `npm test` with Node.js 22 for the automated mock tests. Live workflows are separate from the unit tests and do not establish compatibility with the official Telegram Serverless runtime.
 
@@ -119,10 +119,11 @@ On the Actions tab select the workflow and enter numeric channel ID (e.g. -100..
 
 The workflow must exist on the default branch to appear in the Actions menu; select the branch containing the code when dispatching. This is a live Bot API test in the emulator, not the official Telegram Serverless runtime. It does not test receiving real updates or persist the index across runs.
 
-## Music Downloader prototype
+## Music Downloader / SoundCloud release
 
-Snapshot of [music-downloader](https://github.com/Soebb/TG-Serverless-Bots/tree/main/music-downloader) under `tgcloud/music_downloader/`. The source repository is unchanged. The handler supports /probe and YouTube/SoundCloud oEmbed metadata requests. Audio download, conversion and tagging integration are not implemented. The ID3 helper is present but not called.
+Snapshot of [music-downloader](https://github.com/Soebb/TG-Serverless-Bots/tree/main/music-downloader) under `tgcloud/music_downloader/`. The handler downloads public SoundCloud progressive MP3 streams, adds title, artist and optional artwork, and sends audio. YouTube remains an oEmbed metadata probe; conversion and YouTube audio downloading are not implemented.
 
-- `npm test` runs mocked metadata success/failure tests.
-- **Live Music Downloader Metadata Test** is a manual Actions workflow. Enter a public YouTube or SoundCloud track URL. It calls the real oEmbed endpoint from the GitHub runner through an SDK shim. It requires no bot token and does not download audio. Network restrictions or provider responses may cause failure. This is not a test of the official Telegram runtime.
-- The workflow must exist on the default branch to appear in the Actions menu; select the branch containing the code when dispatching.
+- `npm test` includes mocked SoundCloud audio and metadata tests.
+- Run **SoundCloud Music Download to Release** in Actions, select this branch, and enter a public SoundCloud track URL in `track_url`. The workflow runs the handler on the GitHub runner, captures its simulated sendAudio payload and publishes `track.mp3` as a GitHub Release asset. No bot token or Actions artifact is needed. Each run creates a separate release. Use only content you have permission to download.
+- The workflow needs contents:write and repository Actions permissions that allow release creation. The workflow must exist on the default branch to appear in the Actions menu.
+- SoundCloud may block runner requests or lack a progressive MP3 stream. This is a local emulator test, not proof of official Telegram Serverless compatibility. No real Telegram message is sent.
