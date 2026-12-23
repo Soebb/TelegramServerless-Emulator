@@ -33,3 +33,13 @@ The CLI prints simulated API calls; it does not contact Telegram or require a bo
 - HTTP fetch, file transfers, Bot API validation or real Telegram calls, platform quotas and full isolation.
 
 The Node VM is **not a security boundary**. Run only trusted bot code. Mock outputs are not proof that a bot will run on Telegram. Test against the official platform when access becomes available.
+
+## HTTP and file transfer (experimental)
+
+- `sdk` exports `fetch`, `InputFile`, `FormData`, and `BotApiError`; `sdk/fetch` exports the HTTP helpers.
+- Fetch supports JSON/form/text bodies, multipart uploads, response text/JSON and async byte streaming, with a 30 MiB response limit.
+- Bot API supports nested InputFile multipart uploads and getFileContent/getFileStream (20 MiB download limit). Upload limit is 50 MiB; Telegram may impose additional limits.
+- Without BOT_TOKEN, API calls are simulated; with BOT_TOKEN, calls go to Telegram. Never commit tokens. Use a test bot: live calls can send real messages.
+- This is a local approximation, not the official runtime. File upload uses Node's multipart implementation; it is not guaranteed to be fully streaming. No persistent server or automatic webhook is provided.
+
+Example: `import { fetch, InputFile } from 'sdk';` then `const r = await fetch(url); const bytes = await r.body.bytes();` and `new InputFile(bytes, 'audio.mp3', { type: 'audio/mpeg' })`.
