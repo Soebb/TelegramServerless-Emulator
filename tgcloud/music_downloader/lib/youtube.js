@@ -119,7 +119,7 @@ function diagnosticError(attempts) {
   const summary = attempts.map(({ client, status, reason, error }) => {
     const raw = error || reason || '';
     const detail = /LOGIN_REQUIRED|sign in|not a bot|age verification/i.test(status + ' ' + raw)
-      ? 'anti-bot/sign-in'
+      ? 'anti-bot'
       : String(raw).slice(0, 42);
     return client + '=' + status + (detail ? '(' + detail + ')' : '');
   }).join('; ');
@@ -131,7 +131,7 @@ function diagnosticError(attempts) {
 
   if (blocked) {
     return new Error(
-      'YouTube denied unauthenticated playback; likely runner IP/reputation restriction, not a signature issue. Clients: ' +
+      'YouTube blocked playback (likely runner IP/reputation issue, not signature). Clients: ' +
       summary,
     );
   }
