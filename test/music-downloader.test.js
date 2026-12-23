@@ -123,7 +123,7 @@ test('YouTube reports per-client access restrictions across all public InnerTube
 
   assert.deepEqual(clients, ['ANDROID', 'WEB', 'IOS', 'TVHTML5']);
   assert.equal(sent.length, 1);
-  assert.match(sent[0].text, /YouTube denied unauthenticated playback/);
+  assert.match(sent[0].text, /YouTube blocked playback/);
   assert.match(sent[0].text, /runner IP\/reputation/);
   for (const client of clients) assert.match(sent[0].text, new RegExp(client + '=LOGIN_REQUIRED'));
 });
