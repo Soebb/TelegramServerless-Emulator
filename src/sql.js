@@ -11,11 +11,11 @@ export function sql(strings,...values) {
 }
 export function rawDb(db) {
   function prepare(query, params=[]) {
-    if (query?.[fragment]) return db.prepare(query.text);
+    if (query?.[fragment] || (query && typeof query.text === 'string' && Array.isArray(query.params))) return db.prepare(query.text);
     return db.prepare(query);
   }
   function args(query, params) {
-    if (query?.[fragment]) return query.params;
+    if (query?.[fragment] || (query && typeof query.text === 'string' && Array.isArray(query.params))) return query.params;
     if (params === undefined) return [];
     if (Array.isArray(params)) return params;
     return [params];
