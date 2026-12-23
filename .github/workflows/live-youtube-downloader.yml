@@ -1,0 +1,29 @@
+name: YouTube Music Download to Release
+on:
+  workflow_dispatch:
+    inputs:
+      track_url:
+        description: Public YouTube video, Shorts, or YouTube Music URL
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run YouTube handler
+        env:
+          TRACK_URL: ${{ inputs.track_url }}
+        run: node --experimental-vm-modules scripts/download-youtube-release.mjs
+      - name: Publish audio in GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: youtube-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          gh release create "$TAG" release-output/track.m4a --target "$GITHUB_SHA" --title "YouTube download $TAG" --notes "Output from the emulator YouTube handler."
