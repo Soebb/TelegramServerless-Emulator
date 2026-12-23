@@ -16,6 +16,7 @@ export function rawDb(db) {
   }
   function args(query, params) {
     if (query?.[fragment]) return query.params;
+    if (params === undefined) return [];
     if (Array.isArray(params)) return params;
     return [params];
   }
