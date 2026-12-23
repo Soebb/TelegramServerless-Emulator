@@ -37,7 +37,7 @@ export async function soundcloudTrack(url) {
   u.searchParams.set('client_id',id);
   const sr=await fetch(u.toString()); if(!sr.ok) throw new Error('Stream HTTP '+sr.status);
   const m=new URL((await sr.json()).url);
-  if(m.protocol!=='https:'||!m.hostname.endsWith('.sndcdn.com')) throw new Error('Unexpected media host');
+  if(m.protocol!=='https:'||(m.hostname!=='sndcdn.com'&&!m.hostname.endsWith('.sndcdn.com'))) throw new Error('Unexpected media host: '+m.hostname);
   if(s.format?.protocol==='hls') {
     const bytes=await downloadHls(m.toString());
     return {bytes,format:'m4a',title:String(t.title||'Track'),artist:String(t.user?.username||'Unknown'),artwork:t.artwork_url};
