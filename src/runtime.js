@@ -2,15 +2,17 @@ import vm from 'node:vm';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-// Development harness for trusted code only; vm is not a security boundary.
-export async function invoke(root, name, payload, { update = {}, api = {}, log = console } = {}) {
+// Trusted development code only: node:vm is not a security boundary.
+export async function invoke(root, name, payload, { update = {}, api = {}, modules = {}, log = console, ctx = {} } = {}) {
   root = path.resolve(root);
+  if (!/^(handlers|tasks|endpoints)\/[A-Za-z0-9_]+$/.test(name)) throw Error('Invalid entry name');
   const context = vm.createContext({ console: log, TextEncoder, TextDecoder, Uint8Array, URL });
   const cache = new Map();
-  const sdk = new vm.SyntheticModule(Object.keys(api), function () {
-    for (const [key, value] of Object.entries(api)) this.setExport(key, value);
-  }, { context, identifier: 'sdk' });
-  cache.set('sdk', sdk);
+  for (const [id, exports] of Object.entries({ sdk: api, ...modules })) {
+    cache.set(id, new vm.SyntheticModule(Object.keys(exports), function () {
+      for (const [key, value] of Object.entries(exports)) this.setExport(key, value);
+    }, { context, identifier: id }));
+  }
   async function load(file) {
     if (cache.has(file)) return cache.get(file);
     const rel = path.relative(root, file);
@@ -21,11 +23,11 @@ export async function invoke(root, name, payload, { update = {}, api = {}, log =
   }
   const entry = await load(path.join(root, name + '.js'));
   await entry.link(async (specifier, parent) => {
-    if (specifier === 'sdk') return sdk;
+    if (cache.has(specifier)) return cache.get(specifier);
     if (!specifier.startsWith('.') || !specifier.endsWith('.js')) throw Error('Unsupported import: ' + specifier);
     return load(path.resolve(path.dirname(parent.identifier), specifier));
   });
   await entry.evaluate();
   if (typeof entry.namespace.default !== 'function') throw Error('Missing default handler');
-  return entry.namespace.default(payload, { update });
+  return entry.namespace.default(payload, { update, ...ctx });
 }
