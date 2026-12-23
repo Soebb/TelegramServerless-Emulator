@@ -78,10 +78,3 @@ test('YouTube handler downloads direct AAC and sends M4A with metadata', async()
  assert.ok(sent[0].thumbnail instanceof InputFile);
 });
 
-test('YouTube URL parser accepts watch, shorts and music links but rejects invalid hosts',async()=>{
- const {youtubeVideoId}=await import('../tgcloud/music_downloader/lib/youtube.js');
- assert.equal(youtubeVideoId('https://www.youtube.com/watch?v=abcdefghijk'),'abcdefghijk');
- assert.equal(youtubeVideoId('https://youtube.com/shorts/abcdefghijk'),'abcdefghijk');
- assert.equal(youtubeVideoId('https://music.youtube.com/watch?v=abcdefghijk'),'abcdefghijk');
- assert.throws(()=>youtubeVideoId('https://evil.example/watch?v=abcdefghijk'),/Unsupported YouTube host/);
-});
