@@ -30,7 +30,7 @@ The CLI prints simulated API calls; it does not contact Telegram or require a bo
 - Full SDK compatibility and schema migration diffs. The local `migrate` command only creates missing tables and indexes; it does not alter existing tables or apply destructive changes.
 - KV listing, BigInt, distributed consistency, quotas and full error semantics.
 - Cron schedules, automatic task worker, full task limits and endpoint authentication.
-- HTTP fetch, file transfers, Bot API validation or real Telegram calls, platform quotas and full isolation.
+- Full HTTP/file transfer compatibility, Bot API validation, platform quotas and full isolation.
 
 The Node VM is **not a security boundary**. Run only trusted bot code. Mock outputs are not proof that a bot will run on Telegram. Test against the official platform when access becomes available.
 
@@ -148,3 +148,9 @@ The downloader prefers progressive MP3. If unavailable, it can assemble unencryp
 ### AudioJS V8 sandbox conversion test
 
 The manual **AudioJS M4A to MP3 V8 sandbox test** workflow reads the prebuilt standalone `tgcloud/music_downloader/audiojs/converter.js` bundle directly from this repository, then evaluates it inside an isolated V8 context. The converter context does not receive Node-only globals such as `process`, `Buffer`, `require`, or filesystem APIs. The workflow does not run `npm install` and does not use FFmpeg. It downloads `track.m4a` from release `soundcloud-51462584750-1`, converts it to MP3, validates an MPEG frame sync, and publishes the MP3 in a new release. This is a closer approximation of Telegram Serverless than running the package directly in Node, but it is still an emulator test—not proof of official runtime compatibility.
+
+### Runtime compatibility: fetch and AudioJS
+
+The sandbox exposes network access through `import { fetch } from 'sdk'` (or `sdk/fetch`), not a global Node.js fetch. The emulator deliberately does not inject global fetch. Its SDK adapter is an approximation, including the 30 MB response cap. See the [official SDK documentation](https://core.telegram.org/bots/serverless/#the-sdk).
+
+The bundled AudioJS converter may require additional globals (including WebAssembly and fetch-like response methods). Telegram's public documentation does not guarantee these globals. A successful Node.js test is not proof of compatibility with Telegram Serverless. The live music downloader workflow uses GitHub's Node runtime and is not an official serverless test. Test the converter on Telegram with `tgcloud run` before relying on it; do not assume SDK fetch supports data URLs or WebAssembly streaming responses.
