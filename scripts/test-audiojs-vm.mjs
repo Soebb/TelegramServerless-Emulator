@@ -3,16 +3,26 @@ import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 
-const [bundlePath, inputPath, outputPath] = process.argv.slice(2);
-if (!bundlePath || !inputPath || !outputPath) {
-  throw new Error('Usage: node --experimental-vm-modules scripts/test-audiojs-vm.mjs <bundle.js> <input.m4a> <output.mp3>');
+const [partsDir, inputPath, outputPath] = process.argv.slice(2);
+if (!partsDir || !inputPath || !outputPath) {
+  throw new Error('Usage: node --experimental-vm-modules scripts/test-audiojs-vm.mjs <bundle-parts-dir> <input.m4a> <output.mp3>');
 }
 
-const bundle = await readFile(bundlePath, 'utf8');
+// The source repository is private, so the standalone bundle is vendored in
+// this repository as base64 text chunks. Reassemble it outside the sandbox.
+const chunks = [];
+for (let i = 0; i < 23; i++) {
+  const name = `converter.js.b64.${String(i).padStart(2, '0')}`;
+  chunks.push(await readFile(`${partsDir}/${name}`, 'utf8'));
+}
+const bundle = Buffer.from(chunks.join(''), 'base64').toString('utf8');
+if (!bundle.startsWith('var __defProp')) {
+  throw new Error('Reassembled AudioJS bundle does not look valid');
+}
 const input = new Uint8Array(await readFile(inputPath));
 
 // Deliberately do not expose Node-only globals such as process, Buffer,
-// require, or filesystem APIs to the converter module.
+// require, filesystem APIs, Node timers, or fetch to the converter module.
 const sandbox = vm.createContext({
   console,
   TextEncoder,
