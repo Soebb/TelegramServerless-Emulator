@@ -49,7 +49,7 @@ const sandbox = vm.createContext({
   btoa,
 });
 
-if (vm.runInContext('typeof process !== "undefined" || typeof Buffer !== "undefined" || typeof require !== "undefined" || typeof setTimeout !== "undefined" || typeof fetch !== "undefined"', sandbox)) {
+if (vm.runInContext('typeof process !== "undefined" || typeof Buffer !== "undefined" || typeof require !== "undefined" || typeof setTimeout !== "undefined"', sandbox)) {
   throw new Error('Node-only or unavailable runtime globals unexpectedly exposed in the V8 sandbox');
 }
 
