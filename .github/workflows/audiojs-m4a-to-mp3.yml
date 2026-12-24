@@ -25,16 +25,20 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Download standalone AudioJS bundle
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Checkout AudioJS source repository
+        uses: actions/checkout@v4
+        with:
+          repository: Soebb/TG-Serverless-Bots
+          ref: main
+          path: .tmp/audiojs-source
+          sparse-checkout: music-downloader/tgcloud/lib/audiojs/converter.js
+          sparse-checkout-cone-mode: false
+
+      - name: Prepare standalone AudioJS bundle
         run: |
           set -euo pipefail
           mkdir -p .tmp/audiojs output
-          gh api \
-            -H "Accept: application/vnd.github.raw" \
-            repos/Soebb/TG-Serverless-Bots/contents/music-downloader/tgcloud/lib/audiojs/converter.js?ref=main \
-            > .tmp/audiojs/converter.js
+          cp .tmp/audiojs-source/music-downloader/tgcloud/lib/audiojs/converter.js .tmp/audiojs/converter.js
           test -s .tmp/audiojs/converter.js
           echo "Standalone bundle size: $(wc -c < .tmp/audiojs/converter.js) bytes"
 
