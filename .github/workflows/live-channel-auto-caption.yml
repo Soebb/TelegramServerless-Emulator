@@ -1,0 +1,35 @@
+name: Live Channel Auto Caption Test
+on:
+  workflow_dispatch:
+    inputs:
+      channel_id:
+        description: Numeric channel ID (-100...)
+        required: true
+        type: string
+      admin_id:
+        description: Your numeric Telegram user ID
+        required: true
+        type: string
+      minutes:
+        description: Polling duration (1-15 minutes)
+        default: '5'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Poll real Telegram updates
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHANNEL_ID: ${{ inputs.channel_id }}
+          ADMIN_ID: ${{ inputs.admin_id }}
+          MINUTES: ${{ inputs.minutes }}
+        run: node --experimental-vm-modules scripts/live-channel-auto-caption.js
