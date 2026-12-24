@@ -30,7 +30,7 @@ jobs:
           set -euo pipefail
           mkdir -p .tmp/audiojs output
           curl --fail --location --silent --show-error \
-            https://github.com/Soebb/TG-Serverless-Bots/releases/download/audiojs-converter-v0.1.0/converter.js \
+            https://raw.githubusercontent.com/Soebb/TG-Serverless-Bots/main/music-downloader/tgcloud/lib/audiojs/converter.js \
             --output .tmp/audiojs/converter.js
           test -s .tmp/audiojs/converter.js
           echo "Standalone bundle size: $(wc -c < .tmp/audiojs/converter.js) bytes"
