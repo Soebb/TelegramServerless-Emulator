@@ -78,20 +78,28 @@ export async function youtubeTrack(input) {
   if (!apiKey) throw new Error('Could not find YouTube InnerTube API key');
   const webVersion = readConfig(html, 'INNERTUBE_CLIENT_VERSION');
 
-  let player, hlsPlayer, lastError;
+  let player, hlsPlayer;
+  const diagnostics = [];
   for (const client of ['ANDROID', 'WEB']) {
     try {
       const candidate = await playerRequest(id, apiKey, client, webVersion);
-      if (candidate.playabilityStatus?.status === 'OK' && audioFormats(candidate).length) {
+      const status = String(candidate.playabilityStatus?.status || 'unknown');
+      const count = audioFormats(candidate).length;
+      const hls = Boolean(candidate.streamingData?.hlsManifestUrl);
+      const streaming = Boolean(candidate.streamingData);
+      const reason = String(candidate.playabilityStatus?.reason || '').replace(/[\\r\\n]+/g, ' ').slice(0, 100);
+      diagnostics.push(client + ': ' + status + ', streaming=' + streaming + ', AAC=' + count + ', HLS=' + hls + (reason ? ', ' + reason : ''));
+      if (candidate.playabilityStatus?.status === 'OK' && count) {
         player = candidate;
         break;
       }
-      if (candidate.playabilityStatus?.status === 'OK' && candidate.streamingData?.hlsManifestUrl && !hlsPlayer) hlsPlayer = candidate;
-      lastError = candidate.playabilityStatus?.reason || candidate.playabilityStatus?.status || 'No direct audio formats';
-    } catch (e) { lastError = String(e.message || e); }
+      if (candidate.playabilityStatus?.status === 'OK' && hls && !hlsPlayer) hlsPlayer = candidate;
+    } catch (e) {
+      diagnostics.push(client + ': ' + String(e.message || e).replace(/[\\r\\n]+/g, ' ').slice(0, 100));
+    }
   }
   player = player || hlsPlayer;
-  if (!player) throw new Error('YouTube did not provide a supported AAC or HLS stream. ' + String(lastError || '').slice(0,180));
+  if (!player) throw new Error('YouTube player: ' + diagnostics.join(' | '));
 
   const title = String(player.videoDetails?.title || 'YouTube audio');
   const artist = String(player.videoDetails?.author || 'Unknown');
