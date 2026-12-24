@@ -8,7 +8,7 @@ on:
     paths:
       - '.github/workflows/audiojs-m4a-to-mp3.yml'
       - 'scripts/test-audiojs-vm.mjs'
-      - 'tgcloud/music_downloader/lib/audiojs/bundle-parts/**'
+      - 'tgcloud/music_downloader/audiojs/converter.js'
 
 permissions:
   contents: write
@@ -26,11 +26,13 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Prepare standalone AudioJS bundle from vendored chunks
+      - name: Verify standalone AudioJS bundle
         run: |
           set -euo pipefail
-          test "$(find tgcloud/music_downloader/lib/audiojs/bundle-parts -name 'converter.js.b64.*' | wc -l)" -eq 23
+          test -s tgcloud/music_downloader/audiojs/converter.js
+          grep -q '^var __defProp' tgcloud/music_downloader/audiojs/converter.js
           mkdir -p output
+          echo "AudioJS bundle size: $(wc -c < tgcloud/music_downloader/audiojs/converter.js) bytes"
 
       - name: Download supplied M4A test file
         env:
@@ -47,7 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           node --experimental-vm-modules scripts/test-audiojs-vm.mjs \
-            tgcloud/music_downloader/lib/audiojs/bundle-parts output/input.m4a output/track.mp3
+            tgcloud/music_downloader/audiojs/converter.js output/input.m4a output/track.mp3
           test -s output/track.mp3
           node --input-type=module -e "
             import { readFile } from 'node:fs/promises';
@@ -72,4 +74,4 @@ jobs:
           gh release create "$TAG" output/track.mp3 \
             --target "$GITHUB_SHA" \
             --title "AudioJS V8 sandbox test #$GITHUB_RUN_ID" \
-            --notes "Converted the supplied track.m4a using the prebuilt standalone AudioJS bundle inside an isolated V8 context. No npm install, Node-only runtime globals, or FFmpeg were exposed to the converter module. This is an emulator compatibility test, not proof of official Telegram Serverless compatibility."
+            --notes "Converted the supplied track.m4a using the single prebuilt AudioJS converter.js inside an isolated V8 context. No npm install, Node-only runtime globals, or FFmpeg were exposed to the converter module. This is an emulator compatibility test, not proof of official Telegram Serverless compatibility."
