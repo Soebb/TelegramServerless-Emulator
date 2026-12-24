@@ -31,22 +31,15 @@ const sandbox = vm.createContext({
   WebAssembly,
   URL,
   URLSearchParams,
-  AbortController,
-  AbortSignal,
-  fetch,
   crypto: webcrypto,
   performance,
-  setTimeout,
-  clearTimeout,
-  setInterval,
-  clearInterval,
   queueMicrotask,
   atob,
   btoa,
 });
 
-if (vm.runInContext('typeof process !== "undefined" || typeof Buffer !== "undefined" || typeof require !== "undefined"', sandbox)) {
-  throw new Error('Node-only globals unexpectedly exposed in the V8 sandbox');
+if (vm.runInContext('typeof process !== "undefined" || typeof Buffer !== "undefined" || typeof require !== "undefined" || typeof setTimeout !== "undefined" || typeof fetch !== "undefined"', sandbox)) {
+  throw new Error('Node-only or unavailable runtime globals unexpectedly exposed in the V8 sandbox');
 }
 
 const module = new vm.SourceTextModule(bundle, {
