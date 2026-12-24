@@ -1,4 +1,5 @@
 import vm from 'node:vm';
+import { patchAudioJs } from './audiojs-wasm-adapter.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -19,7 +20,9 @@ export async function invoke(root, name, payload, { update = {}, api = {}, modul
     if (rel.startsWith('..' + path.sep) || rel === '..' || path.isAbsolute(rel)) throw Error('Outside project');
     const sourceFile = rel === path.join('music_downloader', 'lib', 'audiojs', 'converter.js')
       ? path.join(root, 'music_downloader', 'audiojs', 'converter.js') : file;
-    const mod = new vm.SourceTextModule(await fs.readFile(sourceFile, 'utf8'), { context, identifier: file });
+    let source = await fs.readFile(sourceFile, 'utf8');
+    if (rel === path.join('music_downloader', 'lib', 'audiojs', 'converter.js')) source = patchAudioJs(source);
+    const mod = new vm.SourceTextModule(source, { context, identifier: file });
     cache.set(file, mod);
     return mod;
   }
