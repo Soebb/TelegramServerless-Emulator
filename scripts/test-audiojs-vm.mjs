@@ -43,6 +43,7 @@ const sandbox = vm.createContext({
   URLSearchParams,
   crypto: webcrypto,
   performance,
+  fetch,
   queueMicrotask,
   atob,
   btoa,
