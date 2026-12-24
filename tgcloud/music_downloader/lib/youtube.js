@@ -1,239 +1,125 @@
+import { downloadHls } from './hls.js';
 import { fetch } from 'sdk';
 
-const LIMIT = 30 * 1000 * 1000;
-const ID = /^[\w-]{11}$/;
-
-// These are public, unauthenticated InnerTube client contexts. They are
-// compatibility fallbacks, not an attempt to impersonate an authenticated user.
-const CLIENTS = [
-  {
-    name: 'ANDROID',
-    context: {
-      client: {
-        clientName: 'ANDROID',
-        clientVersion: '20.10.38',
-        androidSdkVersion: 30,
-        hl: 'en',
-        gl: 'US',
-      },
-    },
-  },
-  {
-    name: 'WEB',
-    context: {
-      client: {
-        clientName: 'WEB',
-        clientVersion: null, // filled from the watch page
-        hl: 'en',
-        gl: 'US',
-      },
-    },
-  },
-  {
-    name: 'IOS',
-    context: {
-      client: {
-        clientName: 'IOS',
-        clientVersion: '19.45.4',
-        deviceModel: 'iPhone16,2',
-        hl: 'en',
-        gl: 'US',
-      },
-    },
-  },
-  {
-    name: 'TVHTML5',
-    context: {
-      client: {
-        clientName: 'TVHTML5',
-        clientVersion: '7.20250219.01.00',
-        hl: 'en',
-        gl: 'US',
-      },
-    },
-  },
-];
+const MAX_AUDIO = 30 * 1000 * 1000;
+const VIDEO_ID = /^[a-zA-Z0-9_-]{11}$/;
 
 export function youtubeVideoId(input) {
   let u;
-  try { u = new URL(input); } catch { throw Error('Invalid YouTube URL'); }
-  if (u.protocol !== 'https:') throw Error('YouTube links must use HTTPS');
-
+  try { u = new URL(input); } catch { throw new Error('Invalid YouTube URL'); }
+  if (u.protocol !== 'https:') throw new Error('YouTube links must use HTTPS');
   const host = u.hostname.toLowerCase();
   let id = '';
   if (host === 'youtu.be') id = u.pathname.split('/').filter(Boolean)[0] || '';
-  else if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com'].includes(host)) {
+  else if (['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com'].includes(host)) {
     if (u.pathname === '/watch') id = u.searchParams.get('v') || '';
-    else id = u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]{11})(?:\/|$)/)?.[1] || '';
-  } else throw Error('Unsupported YouTube host');
-
-  if (!ID.test(id)) throw Error('Could not find a valid YouTube video ID');
+    else {
+      const m = u.pathname.match(/^\/(?:shorts|embed|live)\/([a-zA-Z0-9_-]{11})(?:\/|$)/);
+      if (m) id = m[1];
+    }
+  } else throw new Error('Unsupported YouTube host');
+  if (!VIDEO_ID.test(id)) throw new Error('Could not find a valid YouTube video ID');
   return id;
 }
 
-function config(html, key) {
-  const match = html.match(new RegExp('"' + key + '"\\s*:\\s*"([^"]+)"'));
-  return match?.[1] || '';
+function readConfig(html, key) {
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = html.match(new RegExp('"' + escaped + '"\\s*:\\s*"([^"]+)"'));
+  return m?.[1] || '';
 }
 
-function reasonOf(player) {
-  const status = player?.playabilityStatus?.status || 'UNKNOWN';
-  const reason = player?.playabilityStatus?.reason || '';
-  const subreason = player?.playabilityStatus?.messages?.filter(Boolean).join(' ') || '';
-  return { status, reason: [reason, subreason].filter(Boolean).join(' — ') };
-}
-
-async function requestPlayer(id, key, client, webVersion) {
-  const context = { client: { ...client.context.client } };
-  if (client.name === 'WEB') context.client.clientVersion = webVersion || '2.20261223.01.00';
-
-  const response = await fetch(
-    'https://www.youtube.com/youtubei/v1/player?key=' + encodeURIComponent(key),
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Origin: 'https://www.youtube.com',
-      },
-      body: JSON.stringify({ videoId: id, context }),
-    },
-  );
-  if (!response.ok) throw Error('InnerTube HTTP ' + response.status);
-  return response.json();
+async function playerRequest(id, key, client, webVersion) {
+  const context = client === 'ANDROID'
+    ? { client: { clientName: 'ANDROID', clientVersion: '20.10.38', androidSdkVersion: 30, hl: 'en', gl: 'US' } }
+    : { client: { clientName: 'WEB', clientVersion: webVersion || '2.20261223.01.00', hl: 'en', gl: 'US' } };
+  const res = await fetch('https://www.youtube.com/youtubei/v1/player?key=' + encodeURIComponent(key), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Origin': 'https://www.youtube.com' },
+    body: JSON.stringify({ videoId: id, context })
+  });
+  if (!res.ok) throw new Error('YouTube player API HTTP ' + res.status);
+  return await res.json();
 }
 
 function audioFormats(player) {
-  return [
+  const formats = [
     ...(player.streamingData?.adaptiveFormats || []),
-    ...(player.streamingData?.formats || []),
-  ]
-    .filter(format =>
-      typeof format.url === 'string' &&
-      /^audio\/mp4(?:;|$)/i.test(format.mimeType || '') &&
-      Number(format.bitrate) > 0,
-    )
-    .sort((a, b) => b.bitrate - a.bitrate);
+    ...(player.streamingData?.formats || [])
+  ];
+  return formats.filter(f =>
+    typeof f.url === 'string' &&
+    /^audio\/mp4(?:;|$)/i.test(f.mimeType || '') &&
+    Number(f.bitrate) > 0
+  ).sort((a,b) => Number(b.bitrate || 0) - Number(a.bitrate || 0));
 }
 
-function diagnosticError(attempts) {
-  const summary = attempts.map(({ client, status, reason, error }) => {
-    const raw = error || reason || '';
-    const detail = /LOGIN_REQUIRED|sign in|not a bot|age verification/i.test(status + ' ' + raw)
-      ? 'anti-bot'
-      : String(raw).slice(0, 42);
-    return client + '=' + status + (detail ? '(' + detail + ')' : '');
-  }).join('; ');
-
-  const blocked = attempts.some(item =>
-    /LOGIN_REQUIRED|Sign in to confirm|not a bot|confirm you.re not a bot|age verification/i
-      .test([item.status, item.reason, item.error].join(' ')),
-  );
-
-  if (blocked) {
-    return new Error(
-      'YouTube blocked playback (likely runner IP/reputation issue, not signature). Clients: ' +
-      summary,
-    );
-  }
-
-  return new Error(
-    'No direct AAC/MP4 stream. Signature deciphering and SABR remain unsupported. Clients: ' +
-    summary,
-  );
-}
-
-async function collect(response) {
-  const declared = Number(response.headers.get('content-length') || 0);
-  if (declared > LIMIT) throw Error('Audio exceeds Telegram Serverless 30 MB response limit');
-
+async function collect(res) {
+  const declared = Number(res.headers.get('content-length') || 0);
+  if (declared > MAX_AUDIO) throw new Error('Audio exceeds Telegram Serverless 30 MB response limit');
   let size = 0;
   const chunks = [];
-  for await (const chunk of response.body) {
+  for await (const chunk of res.body) {
     size += chunk.length;
-    if (size > LIMIT) throw Error('Audio exceeds Telegram Serverless 30 MiB response limit');
+    if (size > MAX_AUDIO) throw new Error('Audio exceeds Telegram Serverless 30 MiB response limit');
     chunks.push(chunk);
   }
-
   const bytes = new Uint8Array(size);
   let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-  }
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
   return bytes;
 }
 
 export async function youtubeTrack(input) {
   const id = youtubeVideoId(input);
   const watch = await fetch('https://www.youtube.com/watch?v=' + id);
-  if (!watch.ok) throw Error('YouTube watch page HTTP ' + watch.status);
-
+  if (!watch.ok) throw new Error('YouTube watch page HTTP ' + watch.status);
   const html = await watch.text();
-  const key = config(html, 'INNERTUBE_API_KEY');
-  const webVersion = config(html, 'INNERTUBE_CLIENT_VERSION');
-  if (!key) throw Error('Could not find YouTube InnerTube API key');
+  const apiKey = readConfig(html, 'INNERTUBE_API_KEY');
+  if (!apiKey) throw new Error('Could not find YouTube InnerTube API key');
+  const webVersion = readConfig(html, 'INNERTUBE_CLIENT_VERSION');
 
-  let selectedPlayer;
-  let selectedFormats;
-  const attempts = [];
-
-  for (const client of CLIENTS) {
+  let player, hlsPlayer, lastError;
+  for (const client of ['ANDROID', 'WEB']) {
     try {
-      const player = await requestPlayer(id, key, client, webVersion);
-      const { status, reason } = reasonOf(player);
-      const available = audioFormats(player);
-      attempts.push({
-        client: client.name,
-        status,
-        reason: reason || (available.length ? 'Direct AAC/MP4 available' : 'No direct AAC/MP4 format'),
-      });
-
-      if (status === 'OK' && available.length) {
-        selectedPlayer = player;
-        selectedFormats = available;
+      const candidate = await playerRequest(id, apiKey, client, webVersion);
+      if (candidate.playabilityStatus?.status === 'OK' && audioFormats(candidate).length) {
+        player = candidate;
         break;
       }
-    } catch (error) {
-      attempts.push({
-        client: client.name,
-        status: 'REQUEST_ERROR',
-        error: String(error?.message || error).slice(0, 180),
-      });
-    }
+      if (candidate.playabilityStatus?.status === 'OK' && candidate.streamingData?.hlsManifestUrl && !hlsPlayer) hlsPlayer = candidate;
+      lastError = candidate.playabilityStatus?.reason || candidate.playabilityStatus?.status || 'No direct audio formats';
+    } catch (e) { lastError = String(e.message || e); }
   }
+  player = player || hlsPlayer;
+  if (!player) throw new Error('YouTube did not provide a supported AAC or HLS stream. ' + String(lastError || '').slice(0,180));
 
-  if (!selectedPlayer) throw diagnosticError(attempts);
-
-  const title = String(selectedPlayer.videoDetails?.title || 'YouTube audio');
-  const artist = String(selectedPlayer.videoDetails?.author || 'Unknown');
+  const title = String(player.videoDetails?.title || 'YouTube audio');
+  const artist = String(player.videoDetails?.author || 'Unknown');
+  const formats = audioFormats(player);
   let streamError;
-
-  for (const format of selectedFormats) {
+  for (const format of formats) {
     try {
-      const mediaUrl = new URL(format.url);
-      if (
-        mediaUrl.protocol !== 'https:' ||
-        !(mediaUrl.hostname === 'googlevideo.com' || mediaUrl.hostname.endsWith('.googlevideo.com'))
-      ) throw Error('Unexpected YouTube media host');
-
-      const response = await fetch(mediaUrl.toString());
-      if (!response.ok) throw Error('Audio stream HTTP ' + response.status);
-
-      const type = response.headers.get('content-type') || '';
-      if (!/^audio\/mp4(?:;|$)/i.test(type) && !/^application\/octet-stream/i.test(type)) {
-        throw Error('Unexpected audio content type: ' + type);
+      const media = new URL(format.url);
+      if (media.protocol !== 'https:' || !(media.hostname === 'googlevideo.com' || media.hostname.endsWith('.googlevideo.com'))) {
+        throw new Error('Unexpected YouTube media host');
       }
-
+      const response = await fetch(media.toString());
+      if (!response.ok) throw new Error('Audio stream HTTP ' + response.status);
+      const contentType = response.headers.get('content-type') || '';
+      if (!/^audio\/mp4(?:;|$)/i.test(contentType) && !/^application\/octet-stream/i.test(contentType)) {
+        throw new Error('Unexpected audio content type: ' + contentType);
+      }
       const bytes = await collect(response);
-      if (!bytes.length) throw Error('YouTube returned an empty audio stream');
+      if (!bytes.length) throw new Error('YouTube returned an empty audio stream');
       return { id, bytes, title, artist, format: 'm4a' };
-    } catch (error) {
-      streamError = error;
-    }
+    } catch (e) { streamError = e; }
   }
-
-  throw Error(
-    'Unable to download a supported YouTube AAC stream: ' +
-    String(streamError?.message || 'unknown error').slice(0, 180),
-  );
+  const manifest = player.streamingData?.hlsManifestUrl || hlsPlayer?.streamingData?.hlsManifestUrl;
+  if (manifest) {
+    try {
+      const bytes = await downloadHls(manifest, ['googlevideo.com']);
+      return { id, bytes, title, artist, format: 'm4a' };
+    } catch (e) { streamError = e; }
+  }
+  throw new Error('Unable to download a supported YouTube AAC or HLS stream: ' + String(streamError?.message || 'unknown error').slice(0,180));
 }

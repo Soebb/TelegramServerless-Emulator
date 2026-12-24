@@ -29,7 +29,7 @@ export async function soundcloudTrack(url) {
   const streams=t.media?.transcodings||[];
   const s=streams.find(x=>x.format?.protocol==='progressive'&&x.format?.mime_type==='audio/mpeg') || streams.find(x=>x.format?.protocol==='hls'&&x.format?.mime_type?.startsWith('audio/mp4')) || streams.find(x=>x.format?.protocol==='hls');
   if(!s) {
-    const formats=(t.media?.transcodings||[]).map(x=>`${x.format?.protocol||'unknown'}:${x.format?.mime_type||'unknown'}`);
+    const formats=streams.map(x=>`${x.format?.protocol||'unknown'}:${x.format?.mime_type||'unknown'}`);
     throw new Error('No supported stream; available formats: '+(formats.join(', ')||'none'));
   }
   const u=new URL(s.url);
