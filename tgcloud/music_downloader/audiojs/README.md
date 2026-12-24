@@ -1,14 +1,11 @@
 # AudioJS conversion test
 
-This folder contains the AudioJS conversion runner for the emulator's real-file M4A test.
+This folder contains the AudioJS conversion test for the Telegram Serverless emulator.
 
-- The AudioJS conversion module is kept at `tgcloud/music_downloader/lib/audiojs/index.js`.
-- Its pinned runtime dependencies are declared in `tgcloud/music_downloader/lib/audiojs/package.json` (`@audio/decode` 4.4.0 and `@audio/encode` 1.13.0).
-- The workflow installs these packages from npm, then runs `convert.mjs` against the supplied M4A release asset.
-- Conversion uses AudioJS directly. No FFmpeg or native binary is used.
+- The standalone, prebuilt AudioJS bundle is downloaded from the [AudioJS Converter release](https://github.com/Soebb/TG-Serverless-Bots/releases/tag/audiojs-converter-v0.1.0).
+- The converter is evaluated as an ES module inside an isolated V8 context.
+- The converter context is not given Node-only globals such as `process`, `Buffer`, `require`, or filesystem APIs.
+- The test uses WebAssembly and standard JavaScript/web APIs; it does not install npm packages and does not use FFmpeg.
 - The resulting MP3 is checked for an MPEG audio frame sync and published as an asset in a new GitHub Release.
 
-The converter source mirrors the standalone AudioJS module in [TG-Serverless-Bots](https://github.com/Soebb/TG-Serverless-Bots/tree/main/music-downloader/audio-converter).
-
-
-The workflow is manual-only (`workflow_dispatch`) so it does not publish a new release on every source change. It fetches the private input asset with the repository-scoped GitHub token.
+The workflow is a closer approximation of the Telegram Serverless execution model than running the converter directly in Node.js. However, the emulator still runs on Node's V8 engine and supplies selected web APIs. A successful run is not proof of compatibility with the official Telegram runtime; that requires testing after access to the real platform.
