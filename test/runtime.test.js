@@ -13,3 +13,17 @@ test('message handler sends an echo', async () => {
 test('rejects unsupported imports', async () => {
   await assert.rejects(invoke('tgcloud', 'handlers/missing', {}));
 });
+
+test('network is available through sdk, not global fetch', async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const root = await mkdtemp(join(tmpdir(), 'tgcloud-runtime-'));
+  try {
+    await mkdir(join(root, 'handlers'));
+    await writeFile(join(root, 'handlers', 'probe.js'),
+      "import { fetch } from 'sdk'; export default function () { return [typeof globalThis.fetch, typeof fetch]; }");
+    const result = await invoke(root, 'handlers/probe', {}, { api: { fetch: async () => {} } });
+    assert.deepEqual(Array.from(result), ['undefined', 'function']);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
