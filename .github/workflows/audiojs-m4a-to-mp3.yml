@@ -26,12 +26,15 @@ jobs:
           node-version: '22'
 
       - name: Download standalone AudioJS bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p .tmp/audiojs output
-          curl --fail --location --silent --show-error \
-            https://raw.githubusercontent.com/Soebb/TG-Serverless-Bots/main/music-downloader/tgcloud/lib/audiojs/converter.js \
-            --output .tmp/audiojs/converter.js
+          gh api \
+            -H "Accept: application/vnd.github.raw" \
+            repos/Soebb/TG-Serverless-Bots/contents/music-downloader/tgcloud/lib/audiojs/converter.js?ref=main \
+            > .tmp/audiojs/converter.js
           test -s .tmp/audiojs/converter.js
           echo "Standalone bundle size: $(wc -c < .tmp/audiojs/converter.js) bytes"
 
