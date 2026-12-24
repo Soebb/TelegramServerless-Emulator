@@ -2,6 +2,12 @@ name: AudioJS M4A to MP3 V8 sandbox test
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - initial-emulator
+    paths:
+      - '.github/workflows/audiojs-m4a-to-mp3.yml'
+      - 'scripts/test-audiojs-vm.mjs'
 
 permissions:
   contents: write
