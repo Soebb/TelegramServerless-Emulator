@@ -17,7 +17,15 @@ export async function invoke(root, name, payload, { update = {}, api = {}, modul
     if (cache.has(file)) return cache.get(file);
     const rel = path.relative(root, file);
     if (rel.startsWith('..' + path.sep) || rel === '..' || path.isAbsolute(rel)) throw Error('Outside project');
-    const mod = new vm.SourceTextModule(await fs.readFile(file, 'utf8'), { context, identifier: file });
+    let source;
+    if (rel === path.join('lib', 'audiojs', 'converter.js')) {
+      const parts = await Promise.all(Array.from({ length: 10 }, (_, i) =>
+        fs.readFile(path.join(path.dirname(file), 'converter.part' + String(i).padStart(2, '0')), 'utf8')));
+      source = parts.join('');
+    } else {
+      source = await fs.readFile(file, 'utf8');
+    }
+    const mod = new vm.SourceTextModule(source, { context, identifier: file });
     cache.set(file, mod);
     return mod;
   }
