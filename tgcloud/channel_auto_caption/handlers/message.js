@@ -1,6 +1,6 @@
 import { api } from 'sdk';
 import { get, set, channelId } from '../lib/settings.js';
-const usage = 'Use /set_cap -1001234567890 Caption, /set_btn -1001234567890 Button name | https://example.com, /rmv_cap -1001234567890 or /rmv_btn -1001234567890.';
+const usage = 'Use /set_cap @MyChannel Caption, /set_btn @MyChannel Button name | https://example.com, /rmv_cap @MyChannel or /rmv_btn @MyChannel.';
 function button(value) {
   const pos=value.indexOf(' | ');
   if(pos<1) return null;
@@ -17,7 +17,12 @@ export default async function(message) {
   const [,raw,idText,value]=match, cmd=raw.toLowerCase();
   if(cmd==='/start') return reply(usage+'\nAdd the bot as a channel administrator with edit permission.');
   if(!['/set_cap','/set_btn','/rmv_cap','/rmv_btn'].includes(cmd)) return;
-  const id=channelId(idText), field=cmd.endsWith('cap')?'caption':'button', removing=cmd.startsWith('/rmv');
+  let id=channelId(idText);
+  if (!id && /^@[A-Za-z0-9_]{5,32}$/.test(idText || '')) {
+    try { const chat=await api.getChat({chat_id:idText}); if(chat.type==='channel') id=channelId(String(chat.id)); }
+    catch { return reply('Cannot resolve channel username. Check the username and bot access.'); }
+  }
+  const field=cmd.endsWith('cap')?'caption':'button', removing=cmd.startsWith('/rmv');
   if(!id || (removing ? value !== undefined : !value)) return reply(usage);
   if(!removing && field==='button' && !button(value)) return reply('Use: Button name | https://example.com');
   let member;
