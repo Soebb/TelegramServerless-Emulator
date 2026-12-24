@@ -3,9 +3,9 @@ import { storage } from '../src/storage.js';
 import { botApi } from '../src/bot-api.js';
 
 const token = process.env.BOT_TOKEN;
-const channel = process.env.CHANNEL_ID;
+let channel = process.env.CHANNEL_ID;
 const admin = process.env.ADMIN_ID;
-if (!token || !/^-100\d+$/.test(channel || '') || !/^\d+$/.test(admin || '')) throw Error('Set BOT_TOKEN, CHANNEL_ID and ADMIN_ID');
+if (!token || !channel || !/^\d+$/.test(admin || '')) throw Error('Set BOT_TOKEN, CHANNEL_ID and ADMIN_ID');
 const minutes = Number(process.env.MINUTES || 5);
 if (!Number.isInteger(minutes) || minutes < 1 || minutes > 15) throw Error('Duration must be 1–15 minutes');
 const s = storage(':memory:');
@@ -14,6 +14,12 @@ const sdk = { api, kv: s.kv };
 const run = (entry, payload, update) => invoke('tgcloud', 'channel_auto_caption/handlers/' + entry, payload, { api: sdk, update });
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 try {
+  if (/^@[A-Za-z0-9_]{5,32}$/.test(channel)) {
+    const chat = await api.getChat({chat_id: channel});
+    if (chat.type !== 'channel') throw Error('Username is not a channel');
+    channel = String(chat.id);
+  }
+  if (!/^-100\d+$/.test(channel)) throw Error('Invalid channel ID or username');
   const me = await api.getMe({});
   const hook = await api.getWebhookInfo({});
   if (hook.url) throw Error('Webhook is active. Use a separate test bot; polling cannot run with a webhook.');
