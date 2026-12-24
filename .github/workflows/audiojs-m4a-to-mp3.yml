@@ -30,12 +30,14 @@ jobs:
           npm install --prefix tgcloud/music_downloader/lib/audiojs --ignore-scripts --no-audit --no-fund
 
       - name: Download supplied M4A test file
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           mkdir -p output
-          curl --fail --location --retry 3 \
-            'https://github.com/Soebb/TelegramServerless-Emulator/releases/download/soundcloud-51462584750-1/track.m4a' \
-            --output output/input.m4a
+          gh release download soundcloud-51462584750-1 --pattern track.m4a --dir output
+          mv output/track.m4a output/input.m4a
           test -s output/input.m4a
           echo "M4A input size: $(wc -c < output/input.m4a) bytes"
 
