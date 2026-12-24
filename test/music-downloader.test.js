@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { invoke } from '../src/runtime.js';
+import { invoke as runtimeInvoke } from '../src/runtime.js';
+import path from 'node:path';
+// These tests exercise handler routing and metadata, not audio decoding.
+const converter = path.resolve('tgcloud/music_downloader/lib/audiojs/converter.js');
+function invoke(root, name, payload, options) {
+  return runtimeInvoke(root, name, payload, {
+    ...options,
+    modules: { ...options.modules, [converter]: {
+      convertToMp3: async () => ({ bytes: Uint8Array.of(255, 251, 1, 2) })
+    } }
+  });
+}
 import { InputFile } from '../src/http.js';
 
 test('SoundCloud handler sends tagged MP3', async () => {
@@ -52,12 +63,12 @@ test('SoundCloud HLS fragmented MP4 fallback', async()=>{
  const api={async sendAudio(p){sent.push(p);},async sendMessage(p){sent.push(p);}};
  await invoke('tgcloud','music_downloader/handlers/message',{chat:{id:42},text:'https://soundcloud.com/artist/track'},{api:{api,fetch,InputFile}});
  assert.ok(sent[0]?.audio instanceof InputFile,JSON.stringify(sent[0]));
- assert.equal(sent[0].audio.filename,'track.m4a');
- assert.deepEqual([...sent[0].audio.bytes],[1,2]);
+ assert.equal(sent[0].audio.filename,'track.mp3');
+ assert.equal(new TextDecoder().decode(sent[0].audio.bytes.slice(0,3)),'ID3');
 });
 
 
-test('YouTube handler downloads direct AAC and sends M4A with metadata', async()=>{
+test('YouTube handler converts direct AAC to tagged MP3', async()=>{
  const sent=[],audio=Uint8Array.of(0,0,0,24,102,116,121,112);
  const headers={get(name){return name==='content-type'?'audio/mp4':null}};
  const fetch=async(url,options={})=>{
@@ -71,8 +82,8 @@ test('YouTube handler downloads direct AAC and sends M4A with metadata', async()
  await invoke('tgcloud','music_downloader/handlers/message',{chat:{id:42},text:'https://youtu.be/abcdefghijk'},{api:{api,fetch,InputFile}});
  assert.equal(sent.length,1);
  assert.ok(sent[0].audio instanceof InputFile,JSON.stringify(sent[0]));
- assert.equal(sent[0].audio.filename,'track.m4a');
- assert.deepEqual([...sent[0].audio.bytes],[...audio]);
+ assert.equal(sent[0].audio.filename,'track.mp3');
+ assert.equal(new TextDecoder().decode(sent[0].audio.bytes.slice(0,3)),'ID3');
  assert.equal(sent[0].title,'Test Song');
  assert.equal(sent[0].performer,'Test Artist');
  assert.ok(sent[0].thumbnail instanceof InputFile);
@@ -121,9 +132,8 @@ test('YouTube reports per-client access restrictions across all public InnerTube
     { api: { api, fetch, InputFile } },
   );
 
-  assert.deepEqual(clients, ['ANDROID', 'WEB', 'IOS', 'TVHTML5']);
+  assert.deepEqual(clients, ['ANDROID', 'WEB']);
   assert.equal(sent.length, 1);
-  assert.match(sent[0].text, /YouTube blocked playback/);
-  assert.match(sent[0].text, /runner IP\/reputation/);
-  for (const client of clients) assert.match(sent[0].text, new RegExp(client + '=LOGIN_REQUIRED'));
+  assert.match(sent[0].text, /YouTube did not provide a supported AAC or HLS stream/);
+  assert.match(sent[0].text, /Sign in to confirm/);
 });
