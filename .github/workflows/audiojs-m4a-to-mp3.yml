@@ -1,4 +1,4 @@
-name: AudioJS M4A to MP3 release test
+name: AudioJS M4A to MP3 V8 sandbox test
 
 on:
   workflow_dispatch:
@@ -19,10 +19,15 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install AudioJS dependencies
+      - name: Download standalone AudioJS bundle
         run: |
           set -euo pipefail
-          npm install --prefix tgcloud/music_downloader/lib/audiojs --ignore-scripts --no-audit --no-fund
+          mkdir -p .tmp/audiojs output
+          curl --fail --location --silent --show-error \
+            https://github.com/Soebb/TG-Serverless-Bots/releases/download/audiojs-converter-v0.1.0/converter.js \
+            --output .tmp/audiojs/converter.js
+          test -s .tmp/audiojs/converter.js
+          echo "Standalone bundle size: $(wc -c < .tmp/audiojs/converter.js) bytes"
 
       - name: Download supplied M4A test file
         env:
@@ -30,16 +35,16 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          mkdir -p output
           gh release download soundcloud-51462584750-1 --pattern track.m4a --dir output
           mv output/track.m4a output/input.m4a
           test -s output/input.m4a
           echo "M4A input size: $(wc -c < output/input.m4a) bytes"
 
-      - name: Convert M4A to MP3 with AudioJS (no FFmpeg)
+      - name: Run standalone AudioJS inside isolated V8 context (no npm, no FFmpeg)
         run: |
           set -euo pipefail
-          node tgcloud/music_downloader/audiojs/convert.mjs output/input.m4a output/track.mp3
+          node --experimental-vm-modules scripts/test-audiojs-vm.mjs \
+            .tmp/audiojs/converter.js output/input.m4a output/track.mp3
           test -s output/track.mp3
           node --input-type=module -e "
             import { readFile } from 'node:fs/promises';
@@ -58,10 +63,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: audiojs-m4a-to-mp3-${{ github.run_id }}-${{ github.run_attempt }}
+          TAG: audiojs-v8-sandbox-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
           gh release create "$TAG" output/track.mp3 \
             --target "$GITHUB_SHA" \
-            --title "AudioJS M4A to MP3 test #$GITHUB_RUN_ID" \
-            --notes "Converted the supplied track.m4a using the standalone AudioJS converter. No FFmpeg was used. The output was checked for an MPEG audio frame sync."
+            --title "AudioJS V8 sandbox test #$GITHUB_RUN_ID" \
+            --notes "Converted the supplied track.m4a using the prebuilt standalone AudioJS bundle inside an isolated V8 context. No npm install, Node-only runtime globals, or FFmpeg were exposed to the converter module. This is an emulator compatibility test, not proof of official Telegram Serverless compatibility."
