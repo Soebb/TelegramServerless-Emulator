@@ -73,3 +73,5 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "AudioJS M4A to MP3 test #$GITHUB_RUN_ID" \
             --notes "Converted the supplied track.m4a using the standalone AudioJS converter. No FFmpeg was used. The output was checked for an MPEG audio frame sync."
+
+# Trigger the first real-file conversion on the next push.
