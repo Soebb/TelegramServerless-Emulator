@@ -1,10 +1,11 @@
 # AudioJS conversion test
 
-This folder contains the AudioJS runner used by the emulator's real-file conversion workflow.
+This folder contains the AudioJS conversion runner for the emulator's real-file M4A test.
 
-- The workflow downloads the standalone ESM bundle from [TG-Serverless-Bots AudioJS Converter v0.1.0](https://github.com/Soebb/TG-Serverless-Bots/releases/tag/audiojs-converter-v0.1.0) into `tgcloud/music_downloader/lib/audiojs/converter.js`.
-- `convert.mjs` calls `convertToMp3()` directly. No FFmpeg or native binary is used.
-- The current workflow test input is the M4A release asset supplied for this test.
-- The output is validated as an MP3 MPEG audio stream and published as an asset in a new GitHub Release.
+- The AudioJS conversion module is kept at `tgcloud/music_downloader/lib/audiojs/index.js`.
+- Its pinned runtime dependencies are declared in `tgcloud/music_downloader/lib/audiojs/package.json` (`@audio/decode` 4.4.0 and `@audio/encode` 1.13.0).
+- The workflow installs these packages from npm, then runs `convert.mjs` against the supplied M4A release asset.
+- Conversion uses AudioJS directly. No FFmpeg or native binary is used.
+- The resulting MP3 is checked for an MPEG audio frame sync and published as an asset in a new GitHub Release.
 
-The generated bundle is fetched at workflow runtime rather than checked into this repository, keeping the emulator's source tree small and retaining the exact published converter build.
+The converter source mirrors the standalone AudioJS module in [TG-Serverless-Bots](https://github.com/Soebb/TG-Serverless-Bots/tree/main/music-downloader/audio-converter).
