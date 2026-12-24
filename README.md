@@ -154,3 +154,7 @@ The manual **AudioJS M4A to MP3 V8 sandbox test** workflow reads the prebuilt st
 The sandbox exposes network access through `import { fetch } from 'sdk'` (or `sdk/fetch`), not a global Node.js fetch. The emulator deliberately does not inject global fetch. Its SDK adapter is an approximation, including the 30 MB response cap. See the [official SDK documentation](https://core.telegram.org/bots/serverless/#the-sdk).
 
 The bundled AudioJS converter may require additional globals (including WebAssembly and fetch-like response methods). Telegram's public documentation does not guarantee these globals. A successful Node.js test is not proof of compatibility with Telegram Serverless. The live music downloader workflow uses GitHub's Node runtime and is not an official serverless test. Test the converter on Telegram with `tgcloud run` before relying on it; do not assume SDK fetch supports data URLs or WebAssembly streaming responses.
+
+## AudioJS embedded WASM loader
+
+The emulator applies `src/audiojs-wasm-adapter.js` when loading the bundled music downloader converter. It decodes embedded base64 WASM data URIs and instantiates the bytes directly, without global fetch or network access. The original bundle is kept intact; the adapter is applied in memory, not to the source file on disk. This is an experimental compatibility workaround, not proof that Telegram Serverless supports WebAssembly or all AudioJS features. The SDK fetch remains separate from the runtime's global fetch. Live MP3 conversion and official platform compatibility still require testing.
