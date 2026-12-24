@@ -134,6 +134,7 @@ test('YouTube reports per-client access restrictions across all public InnerTube
 
   assert.deepEqual(clients, ['ANDROID', 'WEB']);
   assert.equal(sent.length, 1);
-  assert.match(sent[0].text, /YouTube did not provide a supported AAC or HLS stream/);
+  assert.match(sent[0].text, /YouTube player: ANDROID: LOGIN_REQUIRED, streaming=false, AAC=0, HLS=false/);
+  assert.match(sent[0].text, /WEB: LOGIN_REQUIRED, streaming=false, AAC=0, HLS=false/);
   assert.match(sent[0].text, /Sign in to confirm/);
 });
