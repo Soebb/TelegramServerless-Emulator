@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/audiojs-m4a-to-mp3.yml'
       - 'scripts/test-audiojs-vm.mjs'
+      - 'tgcloud/music_downloader/lib/audiojs/bundle-parts/**'
 
 permissions:
   contents: write
@@ -25,22 +26,11 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Checkout AudioJS source repository
-        uses: actions/checkout@v4
-        with:
-          repository: Soebb/TG-Serverless-Bots
-          ref: main
-          path: .tmp/audiojs-source
-          sparse-checkout: music-downloader/tgcloud/lib/audiojs/converter.js
-          sparse-checkout-cone-mode: false
-
-      - name: Prepare standalone AudioJS bundle
+      - name: Prepare standalone AudioJS bundle from vendored chunks
         run: |
           set -euo pipefail
-          mkdir -p .tmp/audiojs output
-          cp .tmp/audiojs-source/music-downloader/tgcloud/lib/audiojs/converter.js .tmp/audiojs/converter.js
-          test -s .tmp/audiojs/converter.js
-          echo "Standalone bundle size: $(wc -c < .tmp/audiojs/converter.js) bytes"
+          test "$(find tgcloud/music_downloader/lib/audiojs/bundle-parts -name 'converter.js.b64.*' | wc -l)" -eq 23
+          mkdir -p output
 
       - name: Download supplied M4A test file
         env:
@@ -57,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           node --experimental-vm-modules scripts/test-audiojs-vm.mjs \
-            .tmp/audiojs/converter.js output/input.m4a output/track.mp3
+            tgcloud/music_downloader/lib/audiojs/bundle-parts output/input.m4a output/track.mp3
           test -s output/track.mp3
           node --input-type=module -e "
             import { readFile } from 'node:fs/promises';
