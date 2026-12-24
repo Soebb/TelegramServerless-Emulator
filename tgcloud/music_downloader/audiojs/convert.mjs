@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { convertToMp3 } from '../lib/audiojs/converter.js';
+import { convertToMp3 } from '../lib/audiojs/index.js';
 
 const [inputPath, outputPath] = process.argv.slice(2);
 if (!inputPath || !outputPath) {
