@@ -87,7 +87,7 @@ export async function youtubeTrack(input) {
       const count = audioFormats(candidate).length;
       const hls = Boolean(candidate.streamingData?.hlsManifestUrl);
       const streaming = Boolean(candidate.streamingData);
-      const reason = String(candidate.playabilityStatus?.reason || '').replace(/[\\r\\n]+/g, ' ').slice(0, 100);
+      const reason = String(candidate.playabilityStatus?.reason || '').replace(/[\r\n]+/g, ' ').slice(0, 100);
       diagnostics.push(client + ': ' + status + ', streaming=' + streaming + ', AAC=' + count + ', HLS=' + hls + (reason ? ', ' + reason : ''));
       if (candidate.playabilityStatus?.status === 'OK' && count) {
         player = candidate;
@@ -95,7 +95,7 @@ export async function youtubeTrack(input) {
       }
       if (candidate.playabilityStatus?.status === 'OK' && hls && !hlsPlayer) hlsPlayer = candidate;
     } catch (e) {
-      diagnostics.push(client + ': ' + String(e.message || e).replace(/[\\r\\n]+/g, ' ').slice(0, 100));
+      diagnostics.push(client + ': ' + String(e.message || e).replace(/[\r\n]+/g, ' ').slice(0, 100));
     }
   }
   player = player || hlsPlayer;
