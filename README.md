@@ -143,3 +143,8 @@ When no supported stream is available, the handler reports the available stream 
 ### SoundCloud HLS fallback
 
 The downloader prefers progressive MP3. If unavailable, it can assemble unencrypted, finite HLS playlists with fragmented MP4 initialization segments into an M4A file (AAC audio), without FFmpeg. This is not MP3 conversion; ID3 tags and artwork are not embedded in M4A yet. MPEG-TS, encrypted/live HLS and unsupported initialization byte ranges are rejected explicitly. The release workflow publishes track.mp3 or track.m4a according to the stream. Maximum audio size: 30 MiB.
+
+
+### AudioJS V8 sandbox conversion test
+
+The manual **AudioJS M4A to MP3 V8 sandbox test** workflow downloads the prebuilt standalone `converter.js` bundle from [TG-Serverless-Bots AudioJS Converter v0.1.0](https://github.com/Soebb/TG-Serverless-Bots/releases/tag/audiojs-converter-v0.1.0), then evaluates it inside an isolated V8 context. The converter context does not receive Node-only globals such as `process`, `Buffer`, `require`, or filesystem APIs. The workflow does not run `npm install` and does not use FFmpeg. It downloads `track.m4a` from release `soundcloud-51462584750-1`, converts it to MP3, validates an MPEG frame sync, and publishes the MP3 in a new release. This is a closer approximation of Telegram Serverless than running the package directly in Node, but it is still an emulator test—not proof of official runtime compatibility.
