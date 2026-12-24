@@ -3,26 +3,19 @@ import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 
-const [partsDir, inputPath, outputPath] = process.argv.slice(2);
-if (!partsDir || !inputPath || !outputPath) {
-  throw new Error('Usage: node --experimental-vm-modules scripts/test-audiojs-vm.mjs <bundle-parts-dir> <input.m4a> <output.mp3>');
+const [bundlePath, inputPath, outputPath] = process.argv.slice(2);
+if (!bundlePath || !inputPath || !outputPath) {
+  throw new Error('Usage: node --experimental-vm-modules scripts/test-audiojs-vm.mjs <converter.js> <input.m4a> <output.mp3>');
 }
 
-// The source repository is private, so the standalone bundle is vendored in
-// this repository as base64 text chunks. Reassemble it outside the sandbox.
-const chunks = [];
-for (let i = 0; i < 23; i++) {
-  const name = `converter.js.b64.${String(i).padStart(2, '0')}`;
-  chunks.push(await readFile(`${partsDir}/${name}`, 'utf8'));
-}
-const bundle = Buffer.from(chunks.join(''), 'base64').toString('utf8');
+// Load the single, prebuilt AudioJS ES module. Its dependencies are bundled;
+// no npm install, package resolution, or Node APIs are needed by the converter.
+const bundle = await readFile(bundlePath, 'utf8');
 if (!bundle.startsWith('var __defProp')) {
-  throw new Error('Reassembled AudioJS bundle does not look valid');
+  throw new Error('AudioJS converter.js does not look like the expected standalone bundle');
 }
 const input = new Uint8Array(await readFile(inputPath));
 
-// Deliberately do not expose Node-only globals such as process, Buffer,
-// require, filesystem APIs, Node timers, or fetch to the converter module.
 const sandbox = vm.createContext({
   console,
   TextEncoder,
@@ -68,6 +61,7 @@ if (typeof convertToMp3 !== 'function' || audioJsCapabilities?.ffmpegRequired !=
 }
 
 console.log('Sandbox: WebAssembly available; Node-only globals hidden');
+console.log('Bundle bytes:', Buffer.byteLength(bundle));
 console.log('Input bytes:', input.byteLength);
 const result = await convertToMp3(input, {
   bitrate: 192,
