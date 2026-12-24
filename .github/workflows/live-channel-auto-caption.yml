@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       channel_id:
-        description: Numeric channel ID (-100...)
+        description: Channel username (@MyChannel) or numeric ID (-100...)
         required: true
         type: string
       admin_id:
