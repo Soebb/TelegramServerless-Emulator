@@ -24,15 +24,10 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Download AudioJS standalone bundle
+      - name: Install AudioJS dependencies
         run: |
           set -euo pipefail
-          mkdir -p tgcloud/music_downloader/lib/audiojs
-          curl --fail --location --retry 3 \
-            'https://github.com/Soebb/TG-Serverless-Bots/releases/download/audiojs-converter-v0.1.0/converter.js' \
-            --output tgcloud/music_downloader/lib/audiojs/converter.js
-          test -s tgcloud/music_downloader/lib/audiojs/converter.js
-          echo "AudioJS bundle size: $(wc -c < tgcloud/music_downloader/lib/audiojs/converter.js) bytes"
+          npm install --prefix tgcloud/music_downloader/lib/audiojs --ignore-scripts --no-audit --no-fund
 
       - name: Download supplied M4A test file
         run: |
