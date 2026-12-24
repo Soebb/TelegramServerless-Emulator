@@ -13,7 +13,9 @@ function duration(n) {
 }
 export default async function(message) {
   if(message.chat?.type!=='channel') return;
-  const media=message.video||message.document||message.audio;
+  // Telegram supplies photo sizes as an array, not a single media object.
+  const photo=message.photo?.length ? message.photo.reduce((best,p)=>p.width*p.height>best.width*best.height?p:best) : null;
+  const media=message.video||message.document||message.audio||photo;
   if(!media) return;
   const settings=await get(message.chat.id);
   if(!settings.caption && !settings.button) return;
