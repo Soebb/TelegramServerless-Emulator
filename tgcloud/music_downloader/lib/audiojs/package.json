@@ -1,0 +1,14 @@
+{
+  "name": "emulator-audiojs-converter",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "AudioJS M4A to MP3 converter for the Telegram Serverless emulator test",
+  "dependencies": {
+    "@audio/decode": "4.4.0",
+    "@audio/encode": "1.13.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
