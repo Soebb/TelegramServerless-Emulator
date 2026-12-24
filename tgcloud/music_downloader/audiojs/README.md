@@ -10,6 +10,5 @@ This folder contains the AudioJS conversion runner for the emulator's real-file 
 
 The converter source mirrors the standalone AudioJS module in [TG-Serverless-Bots](https://github.com/Soebb/TG-Serverless-Bots/tree/main/music-downloader/audio-converter).
 
-The test workflow is triggered automatically by changes in this folder.
 
-Private release assets are fetched with the workflow's repository-scoped GitHub token.
+The workflow is manual-only (`workflow_dispatch`) so it does not publish a new release on every source change. It fetches the private input asset with the repository-scoped GitHub token.
