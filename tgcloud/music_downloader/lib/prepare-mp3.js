@@ -1,4 +1,4 @@
-import { convertToMp3 } from '../audiojs/converter.js';
+import { convertToMp3 } from './audiojs/converter.js';
 import { editMp3 } from './id3.js';
 
 // Keep native MP3 streams intact; convert other supported audio in memory.
