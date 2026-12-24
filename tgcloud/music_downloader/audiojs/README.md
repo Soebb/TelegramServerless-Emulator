@@ -9,3 +9,5 @@ This folder contains the AudioJS conversion runner for the emulator's real-file 
 - The resulting MP3 is checked for an MPEG audio frame sync and published as an asset in a new GitHub Release.
 
 The converter source mirrors the standalone AudioJS module in [TG-Serverless-Bots](https://github.com/Soebb/TG-Serverless-Bots/tree/main/music-downloader/audio-converter).
+
+The test workflow is triggered automatically by changes in this folder.
