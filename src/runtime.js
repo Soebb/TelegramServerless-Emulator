@@ -6,7 +6,7 @@ import path from 'node:path';
 export async function invoke(root, name, payload, { update = {}, api = {}, modules = {}, log = console, ctx = {} } = {}) {
   root = path.resolve(root);
   if (name !== 'schema' && name !== 'movie_search/schema' && !/^(?:(?:music_editor|movie_search|music_downloader|channel_auto_caption)\/)?(handlers|tasks|endpoints)\/[A-Za-z0-9_]+$/.test(name)) throw Error('Invalid entry name');
-  const context = vm.createContext({ console: log, TextEncoder, TextDecoder, Uint8Array, URL });
+  const context = vm.createContext({ console: log, TextEncoder, TextDecoder, Uint8Array, URL, fetch: globalThis.fetch });
   const cache = new Map();
   for (const [id, exports] of Object.entries({ sdk: api, ...modules })) {
     cache.set(id, new vm.SyntheticModule(Object.keys(exports), function () {
