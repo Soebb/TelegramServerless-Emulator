@@ -45,6 +45,9 @@ jobs:
           test -s output/input.m4a
           echo "M4A input size: $(wc -c < output/input.m4a) bytes"
 
+      - name: Install ffprobe for input diagnostics
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
       - name: Inspect input audio format
         run: |
           set -euo pipefail
