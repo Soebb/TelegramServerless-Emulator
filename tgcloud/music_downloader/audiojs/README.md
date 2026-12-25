@@ -1,11 +1,9 @@
 # AudioJS conversion test
 
-This folder contains the AudioJS conversion test for the Telegram Serverless emulator.
+The deployed standalone bundle is at `tgcloud/music_downloader/lib/audiojs/converter.js`. The workflow and VM runner test this exact file, not a separately built copy. The old `audiojs/` directory contains the test notes and legacy Node source runner.
 
-- The single prebuilt, standalone AudioJS ES module is stored at `tgcloud/music_downloader/audiojs/converter.js`.
-- The test runner reads that file directly and evaluates it as an ES module inside an isolated V8 context. No Base64 chunk reconstruction or external module imports are needed.
-- The converter context is not given Node-only globals such as `process`, `Buffer`, `require`, filesystem APIs, or Node timers. The selected web APIs required by AudioJS, including `fetch`, are supplied.
-- The test does not install npm packages and does not use FFmpeg.
-- The workflow downloads the supplied `track.m4a`, converts it to MP3, validates an MPEG audio frame sync, and publishes the MP3 in a new GitHub Release.
+Run [AudioJS M4A to MP3 V8 sandbox test](../../../../.github/workflows/audiojs-m4a-to-mp3.yml) on `initial-emulator`. It downloads `track.m4a` from release `soundcloud-51462584750-1`, evaluates the bundle in an isolated V8 context, and publishes the resulting MP3 as a new release on success. Changes to the deployed bundle also trigger the test.
 
-The workflow is a closer approximation of the Telegram Serverless execution model than running the converter directly in Node. However, the emulator still runs on Node's V8 engine and supplies selected web APIs. A successful run is not proof of compatibility with the official Telegram runtime; that requires testing after access to the real platform.
+The VM hides Node-only globals and blocks fetch. WebAssembly and selected web APIs are available. FFmpeg/ffprobe is installed on the runner for input diagnostics only, not exposed to the converter. The converter is tested without npm installation. A successful test does not guarantee compatibility with the official Telegram Serverless runtime.
+
+The Lite bundle is built separately in TG-Serverless-Bots. Its M4A fallback reads non-fragmented AAC sample tables and decodes raw AAC frames when AudioJS automatic M4A detection fails. This fallback does not support ALAC or fragmented MP4, and may retain encoder priming/padding. Copy the new release's converter.js to the deployed path above, then run the test again.
