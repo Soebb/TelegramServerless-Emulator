@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           test -s tgcloud/music_downloader/lib/audiojs/converter.js
-          grep -q '^var __defProp' tgcloud/music_downloader/lib/audiojs/converter.js
+          grep -q 'export const convertToMp3' tgcloud/music_downloader/lib/audiojs/converter.js
           mkdir -p output
           echo "AudioJS bundle size: $(wc -c < tgcloud/music_downloader/lib/audiojs/converter.js) bytes"
 
