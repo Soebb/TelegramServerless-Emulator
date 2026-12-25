@@ -36,7 +36,7 @@ const sandbox = vm.createContext({
   URLSearchParams,
   crypto: webcrypto,
   performance,
-  fetch,
+  fetch: () => { throw new Error('Unexpected network access in standalone converter'); },
   queueMicrotask,
   atob,
   btoa,
@@ -48,7 +48,7 @@ if (vm.runInContext('typeof process !== "undefined" || typeof Buffer !== "undefi
 
 const module = new vm.SourceTextModule(bundle, {
   context: sandbox,
-  identifier: 'audiojs-converter.js',
+  identifier: 'tgcloud/music_downloader/lib/audiojs/converter.js',
 });
 await module.link(async (specifier) => {
   throw new Error('Standalone bundle unexpectedly imports external module: ' + specifier);
@@ -62,6 +62,8 @@ if (typeof convertToMp3 !== 'function' || audioJsCapabilities?.ffmpegRequired !=
 
 console.log('Sandbox: WebAssembly available; Node-only globals hidden');
 console.log('Bundle bytes:', Buffer.byteLength(bundle));
+console.log('Bundle path:', bundlePath);
+console.log('Bundle contains MP4 fallback:', bundle.includes('No supported AAC track in MP4'));
 console.log('Input bytes:', input.byteLength);
 const result = await convertToMp3(input, {
   bitrate: 192,
