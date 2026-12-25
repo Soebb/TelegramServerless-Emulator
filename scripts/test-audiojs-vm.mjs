@@ -31,7 +31,7 @@ const sandbox = vm.createContext({
   ArrayBuffer,
   DataView,
   BigInt,
-  WebAssembly,
+  WebAssembly: undefined,
   URL,
   URLSearchParams,
   crypto: webcrypto,
@@ -42,7 +42,7 @@ const sandbox = vm.createContext({
   btoa,
 });
 
-if (vm.runInContext('typeof process !== "undefined" || typeof Buffer !== "undefined" || typeof require !== "undefined" || typeof setTimeout !== "undefined"', sandbox)) {
+if (vm.runInContext('typeof WebAssembly !== "undefined" || typeof process !== "undefined" || typeof Buffer !== "undefined" || typeof require !== "undefined" || typeof setTimeout !== "undefined"', sandbox)) {
   throw new Error('Node-only or unavailable runtime globals unexpectedly exposed in the V8 sandbox');
 }
 
@@ -60,7 +60,7 @@ if (typeof convertToMp3 !== 'function' || audioJsCapabilities?.ffmpegRequired !=
   throw new Error('Standalone AudioJS API is missing or invalid');
 }
 
-console.log('Sandbox: WebAssembly available; Node-only globals hidden');
+console.log('Sandbox: WebAssembly disabled; Node-only globals hidden');
 console.log('Bundle bytes:', Buffer.byteLength(bundle));
 console.log('Bundle path:', bundlePath);
 console.log('Bundle contains MP4 fallback:', bundle.includes('No supported AAC track in MP4'));
