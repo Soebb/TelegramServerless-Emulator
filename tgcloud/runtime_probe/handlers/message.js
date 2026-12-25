@@ -17,7 +17,6 @@ export default async function (message) {
     ['Buffer', () => typeof Buffer !== 'undefined' && Buffer.from('abc').toString('base64') === 'YWJj'],
     ['atob', () => typeof atob === 'function' && atob('YQ==') === 'a'],
     ['btoa', () => typeof btoa === 'function' && btoa('a') === 'YQ=='],
-    ['WebAssembly', () => typeof WebAssembly !== 'undefined'],
     ['require', () => typeof require === 'function'],
     ['process', () => typeof process !== 'undefined'],
     ['setTimeout', () => typeof setTimeout === 'function'],
