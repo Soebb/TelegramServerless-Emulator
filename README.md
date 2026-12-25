@@ -155,3 +155,7 @@ The sandbox exposes network access through `import { fetch } from 'sdk'` (or `sd
 
 The bundled AudioJS converter may require additional globals (including WebAssembly and fetch-like response methods). Telegram's public documentation does not guarantee these globals. A successful Node.js test is not proof of compatibility with Telegram Serverless. The live music downloader workflow uses GitHub's Node runtime and is not an official serverless test. Test the converter on Telegram with `tgcloud run` before relying on it; do not assume SDK fetch supports data URLs or WebAssembly streaming responses.
 
+
+## Live runtime probe (GitHub Actions)
+
+Run **Live Runtime Probe** manually on the `initial-emulator` branch. Add a repository Actions secret named `BOT_TOKEN` containing a dedicated test bot token. The workflow polls Telegram for private /test or /start messages and invokes the runtime_probe handler in the emulator. It stops after 30 minutes or when cancelled. Do not run another poller or webhook for the same bot. No token is committed. This tests the emulator's Node VM, not Telegram's official Serverless runtime. The handler replies to private messages from any user who can contact the bot; use a test bot. GitHub may require the workflow to exist on the default branch before it appears in the Actions UI.
