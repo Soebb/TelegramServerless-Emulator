@@ -45,6 +45,14 @@ jobs:
           test -s output/input.m4a
           echo "M4A input size: $(wc -c < output/input.m4a) bytes"
 
+      - name: Inspect input audio format
+        run: |
+          set -euo pipefail
+          file output/input.m4a
+          ffprobe -v error -show_format -show_streams -of json output/input.m4a
+          echo "First 64 bytes:"
+          xxd -l 64 output/input.m4a
+
       - name: Run standalone AudioJS inside isolated V8 context (no npm, no FFmpeg)
         run: |
           set -euo pipefail
