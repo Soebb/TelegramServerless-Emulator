@@ -11,7 +11,7 @@ if (!bundlePath || !inputPath || !outputPath) {
 // Load the single, prebuilt AudioJS ES module. Its dependencies are bundled;
 // no npm install, package resolution, or Node APIs are needed by the converter.
 const bundle = await readFile(bundlePath, 'utf8');
-if (!bundle.startsWith('var __defProp')) {
+if (!bundle.includes('convertToMp3') || !bundle.includes('audioJsCapabilities')) {
   throw new Error('AudioJS converter.js does not look like the expected standalone bundle');
 }
 const input = new Uint8Array(await readFile(inputPath));
