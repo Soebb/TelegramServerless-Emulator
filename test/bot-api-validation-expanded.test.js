@@ -47,3 +47,19 @@ test('expanded validation runs before mock and live dispatch', async () => {
   }
   assert.equal(calls, 0);
 });
+
+test('nested validation reports precise paths', () => {
+  for (const [method, params, path] of [
+    ['sendPoll', {chat_id:1,question:'Q',options:[{}]}, 'options[0].text'],
+    ['sendPoll', {chat_id:1,question:'Q',options:[{text:'A'}],correct_option_ids:[1]}, 'correct_option_ids'],
+    ['setMyCommands', {commands:[{command:'Bad',description:'x'}]}, 'commands[0].command'],
+    ['sendMessage', {chat_id:1,text:'x',entities:[{type:'bold',offset:-1,length:1}]}, 'entities[0].offset'],
+    ['sendMessage', {chat_id:1,text:'x',reply_markup:{inline_keyboard:[[{text:'x',callback_data:'a'.repeat(65)}]]}}, 'reply_markup.inline_keyboard[0][0].callback_data'],
+    ['sendMessage', {chat_id:1,text:'x',reply_parameters:{}}, 'reply_parameters.message_id'],
+  ]) assert.throws(() => validateBotApi(method, params), e => e instanceof BotApiValidationError && e.field === path, path);
+});
+test('valid nested structures and single-option polls pass', () => {
+  assert.doesNotThrow(() => validateBotApi('sendPoll', {chat_id:1,question:'Q',options:[{text:'A'}]}));
+  assert.doesNotThrow(() => validateBotApi('setMyCommands', {commands:[{command:'start',description:'Start'}]}));
+  assert.doesNotThrow(() => validateBotApi('sendMessage', {chat_id:1,text:'Hi',entities:[{type:'bold',offset:0,length:2}],reply_markup:{inline_keyboard:[[{text:'Go',callback_data:'go'}]]}}));
+});
