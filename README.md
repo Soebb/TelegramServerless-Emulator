@@ -137,7 +137,7 @@ The current adapter calls YouTube's InnerTube player endpoint with unauthenticat
 
 ## SoundCloud diagnostics
 
-When no supported stream is available, the handler reports the available stream protocols and MIME types in its error message. Run SoundCloud Music Download to Release on the `initial-emulator` branch with a public track URL to inspect the result.
+When no supported stream is available, the handler reports the available stream protocols and MIME types in its error message. Run SoundCloud Music Download to Release on the `main` branch with a public track URL to inspect the result.
 
 
 ### SoundCloud HLS fallback
@@ -158,7 +158,7 @@ The current experimental standalone converter is pure JavaScript (AAC-LC in M4A 
 
 ## Live runtime probe (GitHub Actions)
 
-Run **Live Runtime Probe** manually on the `initial-emulator` branch. Add a repository Actions secret named `BOT_TOKEN` containing a dedicated test bot token. The workflow polls Telegram for private /test or /start messages and invokes the runtime_probe handler in the emulator. It stops after 30 minutes or when cancelled. Do not run another poller or webhook for the same bot. No token is committed. This tests the emulator's Node VM, not Telegram's official Serverless runtime. The handler replies to private messages from any user who can contact the bot; use a test bot. GitHub may require the workflow to exist on the default branch before it appears in the Actions UI.
+Run **Live Runtime Probe** manually on the `main` branch. Add a repository Actions secret named `BOT_TOKEN` containing a dedicated test bot token. The workflow polls Telegram for private /test or /start messages and invokes the runtime_probe handler in the emulator. It stops after 30 minutes or when cancelled. Do not run another poller or webhook for the same bot. No token is committed. This tests the emulator's Node VM, not Telegram's official Serverless runtime. The handler replies to private messages from any user who can contact the bot; use a test bot. GitHub may require the workflow to exist on the default branch before it appears in the Actions UI.
 
 ## Local SDK and worker extensions
 
@@ -190,7 +190,7 @@ Official reference: https://core.telegram.org/bots/serverless/ (Migrations, Back
 
 ## SDK compatibility work
 
-The `full-sdk-compatibility` branch extends the local SDK against the
+The current SDK implementation extends the local SDK against the
 [official Telegram Serverless reference](https://core.telegram.org/bots/serverless/).
 It is not a drop-in replacement for Telegram's hosted runtime.
 
