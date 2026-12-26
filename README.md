@@ -168,3 +168,9 @@ Run **Live Runtime Probe** manually on the `initial-emulator` branch. Add a repo
 - `npm run run -- worker:once` checks schedules and drains due tasks once. `npm run run -- worker` polls until stopped with Ctrl+C. The worker runs on your machine, not on Telegram. Do not use live BOT_TOKEN unless you intend to send real messages. An ephemeral Actions runner is not a permanent worker.
 - Optional local `localLimits` in tgcloud.json accepts `maxPending` and `maxInputBytes`; these are emulator settings, not official Telegram quotas. Failed tasks are not retried. A crashed running task or schedule may require manual recovery; do not reset while a worker is active.
 - Schedule and task behavior is approximate; no distributed consistency, platform quota enforcement or official runtime compatibility is claimed. See the [official documentation](https://core.telegram.org/bots/serverless/).
+
+### SDK parity audit (official documentation)
+
+The local KV conditional writes and counters use SQLite transactions. Counter updates retain the existing TTL; a new counter's TTL applies only at creation. Key-length errors and invalid-key errors are distinguished. The schedule context includes the task name and scheduled timestamps.
+
+This is not a full implementation of Telegram's infrastructure. Local reads are immediately consistent; the cloud may have delayed reads unless `consistent: true` is requested. The emulator does not reproduce cloud capacity, cache eviction, listing/consistent-read rate limits, service outages, distributed scheduling, or undocumented quota/error details. Local cursor encoding and limit parameter labels are emulator-specific. The cloud's exact limits for these services are not all published. A local pass cannot establish cloud compatibility.
