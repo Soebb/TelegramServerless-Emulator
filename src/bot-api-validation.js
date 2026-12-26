@@ -348,12 +348,12 @@ function validateNested(name, p, fail) {
               typeof v === 'string' && new TextEncoder().encode(v).length >= 1 && new TextEncoder().encode(v).length <= 64);
             optional(button.url, b + '.url', string);
             const actions = ['url','callback_data','web_app','login_url','switch_inline_query',
-              'switch_inline_query_current_chat','switch_inline_query_chosen_chat','copy_text','callback_game','pay'];
+              'switch_inline_query_current_chat','switch_inline_query_chosen_chat','copy_text','callback_game','pay','disabled'];
             const present = actions.filter(k => button[k] !== undefined);
             if (present.length > 1) fail(b, 'must not specify multiple button actions');
             for (const k of ['switch_inline_query','switch_inline_query_current_chat'])
               optional(button[k], b + '.' + k, anyString);
-            for (const k of ['web_app','login_url','switch_inline_query_chosen_chat','copy_text','callback_game'])
+            for (const k of ['web_app','login_url','switch_inline_query_chosen_chat','copy_text','callback_game','disabled'])
               optional(button[k], b + '.' + k, object);
             if (button.copy_text !== undefined)
               field(button.copy_text.text, b + '.copy_text.text', v => string(v) && [...v].length <= 256);
@@ -378,8 +378,18 @@ function validateNested(name, p, fail) {
       fail('ephemeral_message_parameters', 'requires receiver_user_id or callback_query_id');
   }
   if (p.reply_parameters !== undefined && object(p.reply_parameters)) {
-    field(p.reply_parameters.message_id, 'reply_parameters.message_id', positive);
-    optional(p.reply_parameters.chat_id, 'reply_parameters.chat_id', chat);
+    const r = p.reply_parameters;
+    if (r.message_id === undefined && r.ephemeral_message_id === undefined)
+      fail('reply_parameters', 'requires message_id or ephemeral_message_id');
+    optional(r.message_id, 'reply_parameters.message_id', positive);
+    optional(r.ephemeral_message_id, 'reply_parameters.ephemeral_message_id', positive);
+    optional(r.chat_id, 'reply_parameters.chat_id', chat);
+    optional(r.allow_sending_without_reply, 'reply_parameters.allow_sending_without_reply', boolean);
+    optional(r.quote, 'reply_parameters.quote', anyString);
+    optional(r.quote_parse_mode, 'reply_parameters.quote_parse_mode', string);
+    optional(r.quote_position, 'reply_parameters.quote_position', nonnegative);
+    optional(r.quote_rich_texts, 'reply_parameters.quote_rich_texts', array);
+    if (r.quote_entities !== undefined) entityList(r.quote_entities, 'reply_parameters.quote_entities');
   }
 }
 
