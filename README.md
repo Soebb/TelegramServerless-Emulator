@@ -30,7 +30,7 @@ The CLI prints simulated API calls; it does not contact Telegram or require a bo
 - Full SDK compatibility and complete schema migration parity. Local migration diffs, dry-run, safety classification and explicit application are implemented; complex constraints, generated expressions and some SQLite schema variants still require manual review.
 - Distributed consistency, platform quotas and full error semantics (local KV listing and basic BigInt support are available).
 - Full platform task limits and endpoint authentication (local cron and worker are available).
-- Full HTTP/file transfer compatibility, Bot API validation, platform quotas and full isolation.
+- Full HTTP/file transfer compatibility, complete Bot API validation, platform quotas and full isolation.
 
 The Node VM is **not a security boundary**. Run only trusted bot code. Mock outputs are not proof that a bot will run on Telegram. Test against the official platform when access becomes available.
 
@@ -43,6 +43,12 @@ The Node VM is **not a security boundary**. Run only trusted bot code. Mock outp
 - This is a local approximation, not the official runtime. File upload uses Node's multipart implementation; it is not guaranteed to be fully streaming. No persistent server or automatic webhook is provided.
 
 Example: `import { fetch, InputFile } from 'sdk';` then `const r = await fetch(url); const bytes = await r.body.bytes();` and `new InputFile(bytes, 'audio.mp3', { type: 'audio/mpeg' })`.
+
+## Bot API request validation
+
+A partial local validator checks required parameters and basic types for common methods before mock or live dispatch. It covers common send, edit, lookup, forwarding and inline-query calls, plus media-group size and edit targets. Unknown methods and additional fields pass through. Validation errors have code 400 and identify the field; they are local errors, not Telegram responses.
+
+This is not a complete Bot API schema or a substitute for Telegram's server-side validation. It does not validate every nested object, permission, file ID, length limit or method-specific rule. See the [Bot API reference](https://core.telegram.org/bots/api). Run `npm test` for regression tests.
 
 ## FloodWait and mock scenarios
 
