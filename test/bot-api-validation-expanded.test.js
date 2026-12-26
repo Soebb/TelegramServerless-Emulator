@@ -75,3 +75,19 @@ test('media, command scopes and permissions validate nested fields', () => {
   assert.doesNotThrow(() => validateBotApi('setChatPermissions', {chat_id:1,permissions:{can_send_messages:true}}));
   assert.doesNotThrow(() => validateBotApi('sendMediaGroup', {chat_id:1,media:[{type:'live_photo',media:'video',photo:'still'},{type:'photo',media:'other'}]}));
 });
+
+test('message limits and payment validation', () => {
+  for (const [method, params, path] of [
+    ['sendMessage', {chat_id:1,text:'a'.repeat(4097)}, 'text'],
+    ['sendPhoto', {chat_id:1,photo:'id',caption:'a'.repeat(1025)}, 'caption'],
+    ['sendInvoice', {chat_id:1,title:'T',description:'D',payload:'p',currency:'XTR',prices:[]}, 'prices'],
+    ['sendInvoice', {chat_id:1,title:'T',description:'D',payload:'p',currency:'USD',prices:[{label:'x',amount:1.5}]}, 'prices[0].amount'],
+    ['answerPreCheckoutQuery', {pre_checkout_query_id:'x',ok:false}, 'error_message'],
+    ['sendPaidMedia', {chat_id:1,star_count:25001,media:[]}, 'star_count'],
+    ['sendMessageDraft', {chat_id:1,draft_id:0}, 'draft_id'],
+    ['sendMessage', {chat_id:1,text:'x',reply_markup:{inline_keyboard:[[{text:'x',url:'https://example.com',callback_data:'x'}]]}}, 'reply_markup.inline_keyboard[0][0]'],
+  ]) assert.throws(() => validateBotApi(method, params), e => e instanceof BotApiValidationError && e.field === path, path);
+  assert.doesNotThrow(() => validateBotApi('sendMessage', {chat_id:1,text:'a'.repeat(4096)}));
+  assert.doesNotThrow(() => validateBotApi('sendMessageDraft', {chat_id:1,draft_id:1,text:''}));
+  assert.doesNotThrow(() => validateBotApi('sendInvoice', {chat_id:1,title:'T',description:'D',payload:'p',currency:'XTR',prices:[{label:'x',amount:1}]}));
+});
