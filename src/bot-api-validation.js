@@ -164,7 +164,7 @@ export function validateBotApi(method, params = {}) {
       fail('media', 'must contain 2 to 10 items');
     const types = new Set();
     for (const [i, item] of params.media.entries()) {
-      if (!object(item) || !['photo', 'video', 'audio', 'document'].includes(item.type) || !file(item.media))
+      if (!object(item) || !['photo', 'video', 'audio', 'document', 'live_photo'].includes(item.type) || !file(item.media))
         fail('media[' + i + ']', 'must be a supported media object with a file');
       types.add(item.type);
     }
@@ -205,6 +205,36 @@ function validateNested(name, p, fail) {
   };
   for (const key of ['entities', 'caption_entities', 'question_entities', 'explanation_entities', 'description_entities'])
     if (p[key] !== undefined) entityList(p[key], key);
+  const mediaObject = (m, path, allowed) => {
+    field(m, path, object);
+    field(m.type, path + '.type', v => allowed.includes(v));
+    field(m.media, path + '.media', file);
+    optional(m.thumbnail, path + '.thumbnail', file);
+    optional(m.caption, path + '.caption', anyString);
+    optional(m.parse_mode, path + '.parse_mode', string);
+    if (m.caption_entities !== undefined) entityList(m.caption_entities, path + '.caption_entities');
+    for (const k of ['has_spoiler', 'show_caption_above_media', 'supports_streaming', 'disable_content_type_detection'])
+      optional(m[k], path + '.' + k, boolean);
+    for (const k of ['duration', 'width', 'height'])
+      optional(m[k], path + '.' + k, nonnegative);
+    if (m.type === 'live_photo') field(m.photo, path + '.photo', file);
+  };
+  if (name === 'sendmediagroup')
+    p.media.forEach((m, i) => mediaObject(m, 'media[' + i + ']', ['photo','video','audio','document','live_photo']));
+  if (name === 'editmessagemedia')
+    mediaObject(p.media, 'media', ['photo','video','audio','document','animation','live_photo']);
+  if (['setmycommands','getmycommands','deletemycommands'].includes(name) && p.scope !== undefined) {
+    field(p.scope, 'scope', object);
+    const types = ['default','all_private_chats','all_group_chats','all_chat_administrators','chat','chat_administrators','chat_member'];
+    field(p.scope.type, 'scope.type', v => types.includes(v));
+    if (['chat','chat_administrators','chat_member'].includes(p.scope.type))
+      field(p.scope.chat_id, 'scope.chat_id', chat);
+    if (p.scope.type === 'chat_member') field(p.scope.user_id, 'scope.user_id', positive);
+  }
+  if (['restrictchatmember','setchatpermissions'].includes(name)) {
+    for (const k of ['can_send_messages','can_send_audios','can_send_documents','can_send_photos','can_send_videos','can_send_video_notes','can_send_voice_notes','can_send_polls','can_send_other_messages','can_add_web_page_previews','can_change_info','can_invite_users','can_pin_messages','can_manage_topics'])
+      optional(p.permissions[k], 'permissions.' + k, boolean);
+  }
   if (name === 'sendpoll') {
     p.options.forEach((o, i) => {
       const at = 'options[' + i + ']';
