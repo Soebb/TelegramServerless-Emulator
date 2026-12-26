@@ -359,3 +359,34 @@ function validateNested(name, p, fail) {
     optional(p.reply_parameters.chat_id, 'reply_parameters.chat_id', chat);
   }
 }
+
+Object.assign(schemas, {
+  getavailablegifts: {}, getmyStarbalance: {},
+  getstartransactions: { optional: { offset: nonnegative, limit: positive } },
+  sendgift: { required: { gift_id: string }, optional: { user_id: positive, chat_id: chat, pay_for_upgrade: boolean, text: anyString } },
+  giftpremiumsubscription: required({ user_id: positive, month_count: positive, star_count: positive }),
+  getuniquegift: required({ name: string }),
+  getbusinessconnection: required({ business_connection_id: string }),
+  getmanagedbotaccesssettings: required({ user_id: positive }),
+  setmanagedbotaccesssettings: { required: { user_id: positive, is_access_restricted: boolean }, optional: { added_user_ids: array } },
+  setmysettings: { optional: { supports_inline_queries: boolean, inline_query_placeholder: anyString,
+    needs_inline_query_location: boolean, inline_feedback_share_denominator: v => [0,1,10,100,1000].includes(v),
+    can_join_groups: boolean, can_read_all_group_messages: boolean, can_connect_to_business: boolean,
+    can_manage_bots: boolean, supports_guest_queries: boolean, supports_join_request_queries: boolean,
+    has_topics_enabled: boolean, allows_users_to_create_topics: boolean, has_topic_sidebar: boolean,
+    can_communicate_with_bots: boolean, callback_query_mode: v => ['default','auto','inline'].includes(v) } },
+  answerwidgetquery: { required: { widget_query_id: string }, optional: { data: anyString } },
+  answerguestquery: required({ guest_query_id: string, result: object }),
+  verifyuser: required({ user_id: positive }), verifychat: required(chatTarget),
+  removeuserverification: required({ user_id: positive }), removechatverification: required(chatTarget),
+  readbusinessmessage: required({ business_connection_id: string, ...messageTarget }),
+  deletebusinessmessages: required({ business_connection_id: string, message_ids: array }),
+  convertgifttostars: required({ business_connection_id: string, owned_gift_id: string }),
+  deletebusinessaccountgift: required({ business_connection_id: string, owned_gift_id: string }),
+  sendrichmessage: required({ ...chatTarget, rich_message: object }),
+  sendrichmessagedraft: required({ chat_id: chat, draft_id: v => integer(v) && v !== 0, rich_message: object }),
+  editgeneralforumtopic: required({ ...chatTarget, name: string }),
+  unpinallgeneralforumtopicmessages: required(chatTarget),
+});
+schemas.getmystarbalance = schemas.getmyStarbalance;
+delete schemas.getmyStarbalance;
