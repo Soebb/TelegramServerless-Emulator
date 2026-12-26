@@ -19,7 +19,7 @@ test('multipart nested files and API errors', async () => {
     assert.equal(JSON.parse(opt.body.get('media'))[0].media, 'attach://file1');
     return Response.json({ok:false,error_code:429,description:'Too Many Requests',parameters:{retry_after:3}});
   }});
-  await assert.rejects(() => api.sendMediaGroup({chat_id:123,media:[{type:'audio',media:new InputFile(new Uint8Array([1]),'a.mp3')}]}), e => e instanceof BotApiError && e.code===429 && e.parameters.retry_after===3);
+  await assert.rejects(() => api.sendMediaGroup({chat_id:123,media:[{type:'audio',media:new InputFile(new Uint8Array([1]),'a.mp3')},{type:'audio',media:'existing-file-id'}]}), e => e instanceof BotApiError && e.code===429 && e.parameters.retry_after===3);
 });
 test('download file stream', async () => {
   const api = botApi({token:'test',transport:async url => url.includes('/getFile') ? Response.json({ok:true,result:{file_path:'a',file_unique_id:'u'}}) : new Response(new Uint8Array([1,2]))});
