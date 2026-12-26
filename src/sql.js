@@ -17,6 +17,7 @@ export function rawDb(db) {
   function args(query, params) {
     if (query?.[fragment] || (query && typeof query.text === 'string' && Array.isArray(query.params))) return query.params;
     if (params === undefined) return [];
+    if (params && typeof params === 'object' && !Array.isArray(params) && !ArrayBuffer.isView(params)) return [params];
     if (Array.isArray(params)) return params;
     return [params];
   }
@@ -24,6 +25,16 @@ export function rawDb(db) {
     async all(q,p) { return prepare(q,p).all(...args(q,p)); },
     async get(q,p) { return prepare(q,p).get(...args(q,p)) ?? null; },
     async values(q,p) { const stmt=prepare(q,p); stmt.setReturnArrays(true); return stmt.all(...args(q,p)); },
-    async run(q,p) { const r=prepare(q,p).run(...args(q,p)); return {rowsAffected:Number(r.changes),lastInsertRowid:Number(r.lastInsertRowid),rows:[]}; }
+    async run(q,p) {
+      const stmt=prepare(q,p), params=args(q,p);
+      // SQLite's run() discards RETURNING rows; all() preserves them.
+      const source=typeof q==='string'?q:q.text;
+      if (/\bRETURNING\b/i.test(source)) {
+        const rows=stmt.all(...params);
+        const info=db.prepare('SELECT changes() AS changes, last_insert_rowid() AS id').get();
+        return {rowsAffected:Number(info.changes),lastInsertRowid:Number(info.id),rows};
+      }
+      const r=stmt.run(...params); return {rowsAffected:Number(r.changes),lastInsertRowid:Number(r.lastInsertRowid),rows:[]};
+    }
   };
 }
