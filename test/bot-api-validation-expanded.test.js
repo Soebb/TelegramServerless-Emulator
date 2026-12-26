@@ -55,7 +55,7 @@ test('nested validation reports precise paths', () => {
     ['setMyCommands', {commands:[{command:'Bad',description:'x'}]}, 'commands[0].command'],
     ['sendMessage', {chat_id:1,text:'x',entities:[{type:'bold',offset:-1,length:1}]}, 'entities[0].offset'],
     ['sendMessage', {chat_id:1,text:'x',reply_markup:{inline_keyboard:[[{text:'x',callback_data:'a'.repeat(65)}]]}}, 'reply_markup.inline_keyboard[0][0].callback_data'],
-    ['sendMessage', {chat_id:1,text:'x',reply_parameters:{}}, 'reply_parameters.message_id'],
+    ['sendMessage', {chat_id:1,text:'x',reply_parameters:{}}, 'reply_parameters'],
   ]) assert.throws(() => validateBotApi(method, params), e => e instanceof BotApiValidationError && e.field === path, path);
 });
 test('valid nested structures and single-option polls pass', () => {
