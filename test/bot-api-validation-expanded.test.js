@@ -107,3 +107,9 @@ test('additional settings, gifts and business methods', () => {
   assert.doesNotThrow(() => validateBotApi('setMySettings',{callback_query_mode:'auto'}));
   assert.doesNotThrow(() => validateBotApi('giftPremiumSubscription',{user_id:1,month_count:6,star_count:1500}));
 });
+
+test('ephemeral callback replies may omit chat_id', () => {
+  assert.doesNotThrow(() => validateBotApi('sendMessage', {text:'hi',ephemeral_message_parameters:{callback_query_id:'q'}}));
+  assert.throws(() => validateBotApi('sendMessage', {text:'hi'}), /chat_id/);
+  assert.throws(() => validateBotApi('sendMessage', {chat_id:1,text:'hi',ephemeral_message_parameters:{}}), /ephemeral_message_parameters/);
+});
