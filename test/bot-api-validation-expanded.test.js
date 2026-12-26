@@ -91,3 +91,19 @@ test('message limits and payment validation', () => {
   assert.doesNotThrow(() => validateBotApi('sendMessageDraft', {chat_id:1,draft_id:1,text:''}));
   assert.doesNotThrow(() => validateBotApi('sendInvoice', {chat_id:1,title:'T',description:'D',payload:'p',currency:'XTR',prices:[{label:'x',amount:1}]}));
 });
+
+test('additional settings, gifts and business methods', () => {
+  for (const [method, params, field] of [
+    ['sendGift',{gift_id:'x'},'target'],
+    ['giftPremiumSubscription',{user_id:1,month_count:3,star_count:1},'star_count'],
+    ['setMySettings',{callback_query_mode:'bad'},'callback_query_mode'],
+    ['answerWidgetQuery',{widget_query_id:'x',data:'a'.repeat(1025)},'data'],
+    ['setManagedBotAccessSettings',{user_id:1,is_access_restricted:true,added_user_ids:[0]},'added_user_ids'],
+    ['getStarTransactions',{limit:101},'limit'],
+    ['readBusinessMessage',{business_connection_id:'x',chat_id:1},'message_id'],
+  ]) assert.throws(() => validateBotApi(method, params), e => e instanceof BotApiValidationError && e.field === field, method);
+  assert.doesNotThrow(() => validateBotApi('getMyStarBalance', {}));
+  assert.doesNotThrow(() => validateBotApi('sendGift',{gift_id:'x',user_id:1}));
+  assert.doesNotThrow(() => validateBotApi('setMySettings',{callback_query_mode:'auto'}));
+  assert.doesNotThrow(() => validateBotApi('giftPremiumSubscription',{user_id:1,month_count:6,star_count:1500}));
+});
