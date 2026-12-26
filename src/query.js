@@ -11,10 +11,11 @@ const enc = (v,c) => {
 };
 const dec = (v,c) => {
   if(v==null) return v;
-  if(c?.mode==='json') return JSON.parse(v);
+  if(c?.mode==='json') return JSON.parse(typeof v==='string'?v:new TextDecoder().decode(v));
   if(c?.mode==='boolean') return !!v;
   if(c?.mode==='timestamp') return new Date(v*1000);
   if(c?.mode==='timestamp_ms') return new Date(v);
+  if(c?.type==='BLOB' || c?.mode==='bytes') return new Uint8Array(v);
   return v;
 };
 const as = (v,c) => isExpr(v) ? v : expr('?', [enc(v,c)]);
@@ -63,7 +64,7 @@ export const notInArray=(a,v)=>not(inArray(a,v));
 export const asc=a=>wrap('',as(a),' ASC'), desc=a=>wrap('',as(a),' DESC');
 const agg=n=>(a)=>a===undefined?sql.raw(n+'(*)'):wrap(n+'(',as(a),')');
 export const count=agg('count'),sum=agg('sum'),avg=agg('avg'),min=agg('min'),max=agg('max');
-function literal(v,c){if(isExpr(v))return v.text;if(v===null)return 'NULL';if(typeof v==='number'||typeof v==='boolean')return String(enc(v,c));return "'"+String(enc(v,c)).replaceAll("'","''")+"'";}
+function literal(v,c){if(isExpr(v)){if(v.params.length)throw Error('SQL defaults cannot contain bound parameters');return v.text;}if(v===null)return 'NULL';if(typeof v==='number'||typeof v==='boolean')return String(enc(v,c));return "'"+String(enc(v,c)).replaceAll("'","''")+"'";}
 export function migrate(db,t) {
   const cols=Object.values(t._cols).filter(c=>!c.deprecated);
   const defs=cols.map(c=>q(c.name)+' '+c.type+(c.pk?' PRIMARY KEY':'')+(c.auto?' AUTOINCREMENT':'')+(!c.nullable?' NOT NULL':'')+(c.unique?' UNIQUE':'')+(c.hasDefault?' DEFAULT '+literal(c.default,c):'')+(c.generated?' GENERATED ALWAYS AS ('+c.generated.text+') '+c.generatedMode:''));
