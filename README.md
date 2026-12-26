@@ -187,3 +187,16 @@ This is not a full implementation of Telegram's infrastructure. Local reads are 
 Start `npm run run -- worker` to automatically poll due tasks and UTC schedules while the process remains alive. Queue and schedule polling run independently; scheduled runs are serialized. Ctrl+C or SIGTERM stops polling after current work completes. A task is claimed once, with no automatic retry after failure. `worker:once` runs one pass. The worker is local, not a permanent hosted service; closing the process stops it. A crash can leave a running task or schedule requiring manual recovery. No exactly-once delivery or cloud timing guarantees are provided.
 
 Official reference: https://core.telegram.org/bots/serverless/ (Migrations, Background tasks, Schedules, migrate CLI).
+
+## SDK compatibility work
+
+The `full-sdk-compatibility` branch extends the local SDK against the
+[official Telegram Serverless reference](https://core.telegram.org/bots/serverless/).
+It is not a drop-in replacement for Telegram's hosted runtime.
+
+- `sdk` exports `EndpointError` with `type`, `description` and `parameters` for expected endpoint failures.
+- Raw SQL accepts named parameter objects and `db.run` preserves rows from SQL `RETURNING`.
+- Table-bound JSON stored in BLOB columns is encoded and decoded; task scheduling accepts Date objects from the sandbox.
+- Entry points support additional project namespaces without a hard-coded project list.
+
+Run `npm test` with Node.js 22. The SDK compatibility workflow runs the test suite on pushes to this branch. These are local regression tests, not verification against Telegram's hosted service. Remaining differences include the full V8 isolate behavior, cloud limits and consistency, actual Mini App authentication and hosting, and undocumented SDK edge cases.
