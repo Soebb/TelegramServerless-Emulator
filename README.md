@@ -30,7 +30,7 @@ The CLI prints simulated API calls; it does not contact Telegram or require a bo
 - Full SDK compatibility and complete schema migration parity. Local migration diffs, dry-run, safety classification and explicit application are implemented; complex constraints, generated expressions and some SQLite schema variants still require manual review.
 - Distributed consistency, platform quotas and full error semantics (local KV listing and basic BigInt support are available).
 - Full platform task limits and endpoint authentication (local cron and worker are available).
-- Full HTTP/file transfer compatibility, Bot API validation, platform quotas and full isolation.
+- Full HTTP/file transfer compatibility, complete Bot API validation, platform quotas and full isolation.
 
 The Node VM is **not a security boundary**. Run only trusted bot code. Mock outputs are not proof that a bot will run on Telegram. Test against the official platform when access becomes available.
 
@@ -43,6 +43,12 @@ The Node VM is **not a security boundary**. Run only trusted bot code. Mock outp
 - This is a local approximation, not the official runtime. File upload uses Node's multipart implementation; it is not guaranteed to be fully streaming. No persistent server or automatic webhook is provided.
 
 Example: `import { fetch, InputFile } from 'sdk';` then `const r = await fetch(url); const bytes = await r.body.bytes();` and `new InputFile(bytes, 'audio.mp3', { type: 'audio/mpeg' })`.
+
+## Bot API request validation
+
+A partial local validator checks required parameters and basic types before mock or live dispatch. Coverage includes common send and edit methods, message batches, chat administration and moderation, bot settings, webhooks, inline and payment queries, and forum topics. It also checks album item types and size, batch message IDs, poll option count, coordinates and edit targets. Additional schemas cover selected Bot API 10.5 settings, gifts, business messages, rich-message envelopes and widget/guest queries. Callback-targeted ephemeral sends can omit chat_id. Reply parameters accept either message_id or ephemeral_message_id; quote fields and disabled inline buttons receive basic validation. Rich-message contents and many newer methods are still not fully validated; unknown methods pass through. Additional checks cover unformatted message/caption lengths, draft IDs, invoice prices and payloads, paid media, pre-checkout errors and inline button actions. Formatted text is not length-checked after parsing. Nested checks cover poll options, command definitions and scopes, keyboard rows, callback data, reply parameters, message entities, media objects (including live photos), and known chat permission fields. Polls accept 1–12 options, matching the current Bot API reference. These checks are not exhaustive: entity semantics, all nested types, text limits after parsing and server-side rules remain Telegram's responsibility. Unknown methods and additional fields pass through. Validation errors have code 400 and identify the field; they are local errors, not Telegram responses.
+
+This is not a complete Bot API schema or a substitute for Telegram's server-side validation. It does not validate every nested object, permission, file ID, length limit or method-specific rule. See the [Bot API reference](https://core.telegram.org/bots/api). Run `npm test` for regression tests.
 
 ## FloodWait and mock scenarios
 

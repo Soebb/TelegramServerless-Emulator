@@ -1,7 +1,7 @@
 name: Emulator tests
 on:
   push:
-    branches: [main]
+    branches: [main, bot-api-validation]
   pull_request:
     branches: [main]
   workflow_dispatch:
