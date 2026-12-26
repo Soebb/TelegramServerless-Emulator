@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - initial-emulator
+      - main
     paths:
       - '.github/workflows/audiojs-m4a-to-mp3.yml'
       - 'scripts/test-audiojs-vm.mjs'
@@ -21,7 +21,8 @@ jobs:
     steps:
       - name: Checkout emulator
         uses: actions/checkout@v4
-
+        with:
+          ref: main
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
