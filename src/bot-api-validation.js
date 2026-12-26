@@ -284,6 +284,17 @@ function validateNested(name, p, fail) {
   }
   if (name === 'answerprecheckoutquery' && p.ok === false)
     field(p.error_message, 'error_message', string);
+  if (name === 'sendgift' && p.user_id === undefined && p.chat_id === undefined)
+    fail('target', 'requires user_id or chat_id');
+  if (name === 'giftpremiumsubscription' && ({3:1000,6:1500,12:2500})[p.month_count] !== p.star_count)
+    fail('star_count', 'must match month_count');
+  if (name === 'answerwidgetquery' && p.data !== undefined && bytes(p.data) > 1024)
+    fail('data', 'must be at most 1024 bytes');
+  if (name === 'setmanagedbotaccesssettings' && p.added_user_ids !== undefined &&
+      (p.added_user_ids.length > 10 || !p.added_user_ids.every(positive)))
+    fail('added_user_ids', 'must contain at most 10 positive IDs');
+  if (name === 'getstartransactions' && p.limit !== undefined && p.limit > 100)
+    fail('limit', 'must be between 1 and 100');
   if (name === 'sendpoll') {
     p.options.forEach((o, i) => {
       const at = 'options[' + i + ']';
@@ -361,7 +372,7 @@ function validateNested(name, p, fail) {
 }
 
 Object.assign(schemas, {
-  getavailablegifts: {}, getmyStarbalance: {},
+  getavailablegifts: {}, getmystarbalance: {},
   getstartransactions: { optional: { offset: nonnegative, limit: positive } },
   sendgift: { required: { gift_id: string }, optional: { user_id: positive, chat_id: chat, pay_for_upgrade: boolean, text: anyString } },
   giftpremiumsubscription: required({ user_id: positive, month_count: positive, star_count: positive }),
@@ -388,5 +399,3 @@ Object.assign(schemas, {
   editgeneralforumtopic: required({ ...chatTarget, name: string }),
   unpinallgeneralforumtopicmessages: required(chatTarget),
 });
-schemas.getmystarbalance = schemas.getmyStarbalance;
-delete schemas.getmyStarbalance;
