@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { validateBotApi } from '../src/bot-api-validation.js';
+import { botApi, BotApiValidationError } from '../src/bot-api.js';
+
+test('expanded method families reject missing required fields', () => {
+  for (const [method, params, field] of [
+    ['sendLocation', {chat_id: 1}, 'latitude'],
+    ['sendContact', {chat_id: 1}, 'phone_number'],
+    ['sendPoll', {chat_id: 1, question: 'Q'}, 'options'],
+    ['banChatMember', {chat_id: 1}, 'user_id'],
+    ['restrictChatMember', {chat_id: 1, user_id: 2}, 'permissions'],
+    ['setWebhook', {}, 'url'],
+    ['setMyCommands', {}, 'commands'],
+    ['createForumTopic', {chat_id: 1}, 'name'],
+    ['answerPreCheckoutQuery', {pre_checkout_query_id: 'x'}, 'ok'],
+    ['editMessageMedia', {chat_id: 1, message_id: 2}, 'media'],
+  ]) assert.throws(() => validateBotApi(method, params), e =>
+    e instanceof BotApiValidationError && e.field === field && e.code === 400, method);
+});
+
+test('valid requests and optional empty strings pass', () => {
+  for (const [method, params] of [
+    ['sendLocation', {chat_id: '@channel', latitude: 0, longitude: 180}],
+    ['sendPoll', {chat_id: 1, question: 'Q', options: [{text:'A'}, {text:'B'}]}],
+    ['setWebhook', {url: ''}],
+    ['setChatDescription', {chat_id: 1, description: ''}],
+    ['editMessageMedia', {inline_message_id: 'abc', media: {type:'photo', media:'id'}}],
+    ['sendMediaGroup', {chat_id: 1, media: [{type:'photo',media:'a'}, {type:'video',media:'b'}]}],
+    ['unknownFutureMethod', {future: true}],
+  ]) assert.doesNotThrow(() => validateBotApi(method, params), method);
+});
+
+test('rejects invalid nested albums, ID lists and coordinates', () => {
+  assert.throws(() => validateBotApi('sendMediaGroup', {chat_id:1,media:[{type:'photo',media:'a'},{}]}), /media\[1\]/);
+  assert.throws(() => validateBotApi('sendMediaGroup', {chat_id:1,media:[{type:'audio',media:'a'},{type:'photo',media:'b'}]}), /one media type/);
+  assert.throws(() => validateBotApi('deleteMessages', {chat_id:1,message_ids:[0]}), /message_ids/);
+  assert.throws(() => validateBotApi('sendLocation', {chat_id:1,latitude:91,longitude:0}), /latitude/);
+  assert.throws(() => validateBotApi('sendPoll', {chat_id:1,question:'Q',options:[]}), /options/);
+});
+
+test('expanded validation runs before mock and live dispatch', async () => {
+  let calls = 0;
+  for (const token of [undefined, 'test']) {
+    const api = botApi({token, mock: async () => {calls++;}, transport: async () => {calls++;}});
+    await assert.rejects(() => api.banChatMember({chat_id:1}), BotApiValidationError);
+  }
+  assert.equal(calls, 0);
+});
