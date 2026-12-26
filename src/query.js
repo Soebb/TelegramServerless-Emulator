@@ -4,7 +4,7 @@ const expr = (text, params=[]) => ({text,params});
 const isExpr = v => v && typeof v.text === 'string' && Array.isArray(v.params);
 const enc = (v,c) => {
   if(v == null) return null;
-  if(c?.mode==='json') return JSON.stringify(v);
+  if(c?.mode==='json') { const json=JSON.stringify(v); return c.type==='BLOB'?new TextEncoder().encode(json):json; }
   if(c?.mode==='boolean' || typeof v==='boolean') return Number(v);
   if(v instanceof Date || Object.prototype.toString.call(v)==='[object Date]') return c?.mode==='timestamp' ? Math.floor(v.getTime()/1000) : v.getTime();
   return v;
