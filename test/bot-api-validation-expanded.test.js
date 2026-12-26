@@ -63,3 +63,15 @@ test('valid nested structures and single-option polls pass', () => {
   assert.doesNotThrow(() => validateBotApi('setMyCommands', {commands:[{command:'start',description:'Start'}]}));
   assert.doesNotThrow(() => validateBotApi('sendMessage', {chat_id:1,text:'Hi',entities:[{type:'bold',offset:0,length:2}],reply_markup:{inline_keyboard:[[{text:'Go',callback_data:'go'}]]}}));
 });
+
+test('media, command scopes and permissions validate nested fields', () => {
+  for (const [method, params, path] of [
+    ['editMessageMedia', {inline_message_id:'x',media:{type:'photo'}}, 'media.media'],
+    ['sendMediaGroup', {chat_id:1,media:[{type:'photo',media:'a',caption_entities:[{}]},{type:'photo',media:'b'}]}, 'media[0].caption_entities[0].type'],
+    ['setMyCommands', {commands:[],scope:{type:'chat_member',chat_id:1}}, 'scope.user_id'],
+    ['setChatPermissions', {chat_id:1,permissions:{can_send_messages:'yes'}}, 'permissions.can_send_messages'],
+  ]) assert.throws(() => validateBotApi(method, params), e => e instanceof BotApiValidationError && e.field === path, path);
+  assert.doesNotThrow(() => validateBotApi('setMyCommands', {commands:[],scope:{type:'chat_member',chat_id:1,user_id:2}}));
+  assert.doesNotThrow(() => validateBotApi('setChatPermissions', {chat_id:1,permissions:{can_send_messages:true}}));
+  assert.doesNotThrow(() => validateBotApi('sendMediaGroup', {chat_id:1,media:[{type:'live_photo',media:'video',photo:'still'},{type:'photo',media:'other'}]}));
+});
