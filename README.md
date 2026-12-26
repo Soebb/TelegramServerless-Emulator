@@ -27,7 +27,7 @@ The CLI prints simulated API calls; it does not contact Telegram or require a bo
 
 ## Not implemented yet
 
-- Full SDK compatibility and schema migration diffs. The local `migrate` command only creates missing tables and indexes; it does not alter existing tables or apply destructive changes.
+- Full SDK compatibility and complete schema migration parity. Local migration diffs, dry-run, safety classification and explicit application are implemented; complex constraints, generated expressions and some SQLite schema variants still require manual review.
 - Distributed consistency, platform quotas and full error semantics (local KV listing and basic BigInt support are available).
 - Full platform task limits and endpoint authentication (local cron and worker are available).
 - Full HTTP/file transfer compatibility, Bot API validation, platform quotas and full isolation.
