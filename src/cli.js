@@ -9,6 +9,8 @@ import { taskQueue, TaskError } from './tasks.js';
 import { KvError, CacheError } from './storage.js';
 import { scheduler } from './schedules.js';
 import { worker } from './worker.js';
+import { planMigrations, applyMigrations } from './migrations.js';
+import { createInterface } from 'node:readline/promises';
 const [name = 'handlers/message', json = '{}'] = process.argv.slice(2);
 await fs.mkdir('.tgcloud', { recursive: true });
 const s = storage('.tgcloud/emulator.sqlite');
@@ -23,14 +25,40 @@ const run = (entry, payload, ctx={}) => invoke('tgcloud',entry,payload,{api:entr
 try {
   if (name === 'migrate' || name === 'migrate:movie') {
     const schema = await invoke('tgcloud',name === 'migrate:movie' ? 'movie_search/schema' : 'schema',{}, {api:sdk,modules});
-    for (const t of Object.values(schema)) if (t?._cols && t?._name) query.migrate(s.db,t);
-    console.log('Created missing tables and indexes; existing tables are not altered.');
+    const flags=process.argv.slice(3);
+    const allowed=['--dry-run','--safe','--yes','--local'];
+    if(flags.some(f=>!allowed.includes(f))) throw Error('Unknown migration option');
+    const changes=planMigrations(s.db,schema);
+    console.log(JSON.stringify({changes},null,2));
+    if(flags.includes('--dry-run')) console.log('Dry run: no changes applied.');
+    else {
+      const mode=flags.includes('--yes')?'yes':flags.includes('--safe')?'safe':'interactive';
+      if(mode==='interactive' && !process.stdin.isTTY) throw Error('Use --dry-run, --safe or --yes in non-interactive mode');
+      // Collect individual confirmations before applying any changes.
+      const approved=new Set();
+      if(mode==='interactive') {
+        const rl=createInterface({input:process.stdin,output:process.stdout});
+        try {
+          const safe=changes.filter(c=>c.status==='safe');
+          if(safe.length && /^y(es)?$/i.test((await rl.question('Apply all safe changes? [y/N] ')).trim())) safe.forEach(c=>approved.add(c));
+          for(const c of changes.filter(c=>c.status==='warning'))
+            if(/^y(es)?$/i.test((await rl.question('Apply warning '+c.object+'? [y/N] ')).trim())) approved.add(c);
+        } finally {rl.close();}
+      }
+      console.log(JSON.stringify(applyMigrations(s.db,changes,{mode,confirm:cs=>cs.every(c=>approved.has(c))}),null,2));
+    }
   } else if (name === 'worker' || name === 'worker:once') {
     const config=localConfig;
     const schedules=scheduler(s.db,config);
     const drain=async()=>[...await tasks.drain(run),...await movieTasks.drain(run)];
     if(name==='worker:once') console.log(JSON.stringify({tasks:await drain(),schedules:await schedules.tick(run)}));
-    else await worker({drain,schedules,run});
+    else {
+      const controller=new AbortController();
+      const stop=()=>controller.abort();
+      process.once('SIGINT',stop); process.once('SIGTERM',stop);
+      try { await worker({drain,schedules,run,signal:controller.signal}); }
+      finally {process.removeListener('SIGINT',stop);process.removeListener('SIGTERM',stop);}
+    }
   } else if (name === 'tasks:drain') console.log(JSON.stringify(await tasks.drain(run)));
   else {
     const result = await run(name, JSON.parse(json));
