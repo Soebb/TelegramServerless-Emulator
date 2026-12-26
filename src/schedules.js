@@ -34,7 +34,7 @@ export function scheduler(db,config={},clock=()=>Date.now()) {
         if(s.enabled===false||!matches) continue;
         const claim=db.prepare('INSERT INTO _emu_schedule(name,minute,running) VALUES(?,?,1) ON CONFLICT(name) DO UPDATE SET minute=excluded.minute,running=1 WHERE _emu_schedule.minute<excluded.minute AND _emu_schedule.running=0').run(name,minute);
         if(!claim.changes) continue;
-        try { await run('tasks/'+s.task,s.input??{},{task:{name:s.task,schedule:{name,time:minute}}}); results.push({name,status:'done'}); }
+        try { await run('tasks/'+s.task,s.input??{},{task:{name:s.task,enqueued_at:minute,run_at:minute,schedule:{name,time:minute}}}); results.push({name,status:'done'}); }
         catch(e) { results.push({name,status:'failed',error:String(e)}); }
         finally { db.prepare('UPDATE _emu_schedule SET running=0 WHERE name=?').run(name); }
       }
