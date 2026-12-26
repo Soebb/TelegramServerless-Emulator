@@ -159,6 +159,27 @@ export function validateBotApi(method, params = {}) {
       (params.chat_id === undefined || params.message_id === undefined)) {
     fail('target', 'requires chat_id and message_id, or an inline/ephemeral target');
   }
-  if (name === 'sendmediagroup' && (params.media.length < 2 || params.media.length > 10))
-    fail('media', 'must contain 2 to 10 items');
+  if (name === 'sendmediagroup') {
+    if (params.media.length < 2 || params.media.length > 10)
+      fail('media', 'must contain 2 to 10 items');
+    const types = new Set();
+    for (const [i, item] of params.media.entries()) {
+      if (!object(item) || !['photo', 'video', 'audio', 'document'].includes(item.type) || !file(item.media))
+        fail('media[' + i + ']', 'must be a supported media object with a file');
+      types.add(item.type);
+    }
+    if ((types.has('audio') && types.size > 1) || (types.has('document') && types.size > 1))
+      fail('media', 'audio and document albums must contain only one media type');
+  }
+  if (['copymessages', 'forwardmessages', 'deletemessages'].includes(name)) {
+    if (params.message_ids.length < 1 || params.message_ids.length > 100 ||
+        !params.message_ids.every(positive))
+      fail('message_ids', 'must contain 1 to 100 positive integer IDs');
+  }
+  if (name === 'sendpoll' && (params.options.length < 2 || params.options.length > 12))
+    fail('options', 'must contain 2 to 12 items');
+  if (['sendlocation', 'sendvenue', 'editmessagelivelocation'].includes(name)) {
+    if (Math.abs(params.latitude) > 90) fail('latitude', 'must be between -90 and 90');
+    if (Math.abs(params.longitude) > 180) fail('longitude', 'must be between -180 and 180');
+  }
 }
