@@ -46,7 +46,7 @@ Example: `import { fetch, InputFile } from 'sdk';` then `const r = await fetch(u
 
 ## Bot API request validation
 
-A partial local validator checks required parameters and basic types for common methods before mock or live dispatch. It covers common send, edit, lookup, forwarding and inline-query calls, plus media-group size and edit targets. Unknown methods and additional fields pass through. Validation errors have code 400 and identify the field; they are local errors, not Telegram responses.
+A partial local validator checks required parameters and basic types before mock or live dispatch. Coverage includes common send and edit methods, message batches, chat administration and moderation, bot settings, webhooks, inline and payment queries, and forum topics. It also checks album item types and size, batch message IDs, poll option count, coordinates and edit targets. Unknown methods and additional fields pass through. Validation errors have code 400 and identify the field; they are local errors, not Telegram responses.
 
 This is not a complete Bot API schema or a substitute for Telegram's server-side validation. It does not validate every nested object, permission, file ID, length limit or method-specific rule. See the [Bot API reference](https://core.telegram.org/bots/api). Run `npm test` for regression tests.
 
