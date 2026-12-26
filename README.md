@@ -28,8 +28,8 @@ The CLI prints simulated API calls; it does not contact Telegram or require a bo
 ## Not implemented yet
 
 - Full SDK compatibility and schema migration diffs. The local `migrate` command only creates missing tables and indexes; it does not alter existing tables or apply destructive changes.
-- KV listing, BigInt, distributed consistency, quotas and full error semantics.
-- Cron schedules, automatic task worker, full task limits and endpoint authentication.
+- Distributed consistency, platform quotas and full error semantics (local KV listing and basic BigInt support are available).
+- Full platform task limits and endpoint authentication (local cron and worker are available).
 - Full HTTP/file transfer compatibility, Bot API validation, platform quotas and full isolation.
 
 The Node VM is **not a security boundary**. Run only trusted bot code. Mock outputs are not proof that a bot will run on Telegram. Test against the official platform when access becomes available.
@@ -159,3 +159,18 @@ The current experimental standalone converter is pure JavaScript (AAC-LC in M4A 
 ## Live runtime probe (GitHub Actions)
 
 Run **Live Runtime Probe** manually on the `initial-emulator` branch. Add a repository Actions secret named `BOT_TOKEN` containing a dedicated test bot token. The workflow polls Telegram for private /test or /start messages and invokes the runtime_probe handler in the emulator. It stops after 30 minutes or when cancelled. Do not run another poller or webhook for the same bot. No token is committed. This tests the emulator's Node VM, not Telegram's official Serverless runtime. The handler replies to private messages from any user who can contact the bot; use a test bot. GitHub may require the workflow to exist on the default branch before it appears in the Actions UI.
+
+## Local SDK and worker extensions
+
+- `kv.list({prefix, limit, cursor})` returns sorted keys and a cursor; `kv.entries` returns key/value pairs. Only KV supports listing. Expired keys are excluded. List defaults to 100 (maximum 1000); entries maximum is 100. Cursors are local to this emulator.
+- KV/cache support top-level BigInt values and signed 64-bit counters. Pass `{bigint:true}` to read exact integer values. Ordinary number reads may round large values. Nested BigInt values are not supported. `KvError` and `CacheError` are exported by `sdk`.
+- Create a strict JSON `tgcloud.json` in the repository root with a `schedules` object, e.g. `{"schedules":{"daily":{"task":"reminder","cron":"0 6 * * *","input":{"text":"Hello"}}}`. The task must exist under `tgcloud/tasks/`. Five-field cron runs in UTC; supports lists, ranges, steps and month/day names. No catch-up of missed minutes.
+- `npm run run -- worker:once` checks schedules and drains due tasks once. `npm run run -- worker` polls until stopped with Ctrl+C. The worker runs on your machine, not on Telegram. Do not use live BOT_TOKEN unless you intend to send real messages. An ephemeral Actions runner is not a permanent worker.
+- Optional local `localLimits` in tgcloud.json accepts `maxPending` and `maxInputBytes`; these are emulator settings, not official Telegram quotas. Failed tasks are not retried. A crashed running task or schedule may require manual recovery; do not reset while a worker is active.
+- Schedule and task behavior is approximate; no distributed consistency, platform quota enforcement or official runtime compatibility is claimed. See the [official documentation](https://core.telegram.org/bots/serverless/).
+
+### SDK parity audit (official documentation)
+
+The local KV conditional writes and counters use SQLite transactions. Counter updates retain the existing TTL; a new counter's TTL applies only at creation. Key-length errors and invalid-key errors are distinguished. The schedule context includes the task name and scheduled timestamps.
+
+This is not a full implementation of Telegram's infrastructure. Local reads are immediately consistent; the cloud may have delayed reads unless `consistent: true` is requested. The emulator does not reproduce cloud capacity, cache eviction, listing/consistent-read rate limits, service outages, distributed scheduling, or undocumented quota/error details. Local cursor encoding and limit parameter labels are emulator-specific. The cloud's exact limits for these services are not all published. A local pass cannot establish cloud compatibility.
