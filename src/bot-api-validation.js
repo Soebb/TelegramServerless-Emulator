@@ -41,6 +41,7 @@ const nonnegative = v => integer(v) && v >= 0;
 const anyString = v => typeof v === 'string';
 Object.assign(schemas, {
   sendmessagedraft: { required: { chat_id: chat, draft_id: v => integer(v) && v !== 0 }, optional: { text: anyString } },
+  sendlivephoto: required({ ...chatTarget, live_photo: file, photo: file }),
   sendlocation: required({ ...chatTarget, latitude: number, longitude: number }),
   sendvenue: required({ ...chatTarget, latitude: number, longitude: number, title: string, address: string }),
   sendcontact: required({ ...chatTarget, phone_number: string, first_name: string }),
@@ -148,6 +149,8 @@ export function validateBotApi(method, params = {}) {
   if (!schema) return;
   const fail = (field, reason) => { throw new BotApiValidationError(method, field, reason); };
   for (const [field, check] of Object.entries(schema.required || {})) {
+    if (field === 'chat_id' && params.ephemeral_message_parameters?.callback_query_id &&
+        ['sendmessage','sendrichmessage','sendanimation','sendaudio','sendcontact','senddocument','sendlivephoto','sendlocation','sendphoto','sendsticker','sendvenue','sendvideo','sendvideonote','sendvoice'].includes(name)) continue;
     if (params[field] === undefined || params[field] === null) fail(field, 'is required');
     if (!check(params[field])) fail(field, 'has invalid type or value');
   }
