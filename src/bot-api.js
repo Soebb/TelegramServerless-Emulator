@@ -1,4 +1,6 @@
 import { InputFile, FormData, encodeForm, createFetch } from './http.js';
+import { validateBotApi } from './bot-api-validation.js';
+export { BotApiValidationError } from './bot-api-validation.js';
 export class BotApiError extends Error {
   constructor(method, code, description, parameters) {
     super(description); this.name = 'BotApiError'; Object.assign(this, { method, code, description, parameters });
@@ -9,6 +11,7 @@ export function botApi({ token, transport = globalThis.fetch, mock = async (meth
 } } = {}) {
   const http = createFetch(transport);
   async function call(method, params = {}) {
+    validateBotApi(method, params);
     if (!token) return mock(method, params);
     const form = new FormData(); let n = 0, files = 0;
     function encode(value) {
