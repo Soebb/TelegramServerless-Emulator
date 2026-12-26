@@ -50,3 +50,24 @@ test('local pending and input limits', async () => {
     await q.enqueue('reminder',{});
   } finally { s.close(); }
 });
+
+test('conditional writes, counter TTL and documented key errors', async () => {
+  let now=1000;
+  const s=storage(':memory:',()=>now);
+  try {
+    assert.equal(await s.kv.add('counter',1,{ttl:2}),true);
+    assert.equal(await s.kv.add('counter',2),false);
+    now+=1000;
+    assert.equal(await s.kv.incr('counter',2,{ttl:100}),3);
+    now+=1001;
+    assert.equal(await s.kv.get('counter'),null);
+    assert.equal(await s.kv.decr('counter'),null);
+    assert.deepEqual(await s.kv.compareAndSwap('counter',null,7),{ok:true,value:7});
+    assert.deepEqual(await s.kv.compareAndSwap('counter',2,9),{ok:false,value:7});
+    await assert.rejects(s.kv.get('a'.repeat(129)),e=>e.type==='LIMIT_EXCEEDED' && e.parameters.limit==='key_length');
+    await assert.rejects(s.kv.get(''),e=>e.type==='INVALID_REQUEST');
+    await s.kv.set('bad',1.5);
+    await assert.rejects(s.kv.incr('bad'),e=>e.type==='NOT_A_NUMBER');
+    assert.equal(await s.kv.get('bad'),1.5);
+  } finally { s.close(); }
+});
