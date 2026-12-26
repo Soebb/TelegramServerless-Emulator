@@ -1,0 +1,66 @@
+name: Edit MP3 and publish release
+on:
+  workflow_dispatch:
+    inputs:
+      source_tag:
+        description: 'Existing release tag containing the input MP3 (e.g. audio-input)'
+        required: true
+        type: string
+      source_asset:
+        description: 'Exact MP3 asset filename in that release'
+        required: true
+        type: string
+      title:
+        description: 'New track title'
+        required: true
+        type: string
+      artist:
+        description: 'New artist'
+        required: true
+        type: string
+      cover_asset:
+        description: 'Optional JPEG or PNG asset in the same source release'
+        required: false
+        type: string
+permissions:
+  contents: write
+jobs:
+  edit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download input and edit tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_TAG: ${{ inputs.source_tag }}
+          SOURCE_ASSET: ${{ inputs.source_asset }}
+          COVER_ASSET: ${{ inputs.cover_asset }}
+          TRACK_TITLE: ${{ inputs.title }}
+          TRACK_ARTIST: ${{ inputs.artist }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_TAG" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo "Invalid source tag"; exit 1; }
+          [[ "$SOURCE_ASSET" =~ ^[a-zA-Z0-9._-]+[.][mM][pP]3$ ]] || { echo "Invalid MP3 asset name"; exit 1; }
+          mkdir -p input output
+          gh release download "$SOURCE_TAG" --pattern "$SOURCE_ASSET" --dir input
+          test -f "input/$SOURCE_ASSET"
+          args=()
+          if [[ -n "$COVER_ASSET" ]]; then
+            [[ "$COVER_ASSET" =~ ^[a-zA-Z0-9._-]+[.](jpg|jpeg|png|JPG|JPEG|PNG)$ ]] || { echo "Invalid cover asset name"; exit 1; }
+            gh release download "$SOURCE_TAG" --pattern "$COVER_ASSET" --dir input
+            test -f "input/$COVER_ASSET"
+            args=("input/$COVER_ASSET")
+          fi
+          node scripts/edit-audio.mjs "input/$SOURCE_ASSET" output/edited.mp3 "$TRACK_TITLE" "$TRACK_ARTIST" "${args[@]}"
+      - name: Publish edited MP3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: edited-audio-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" output/edited.mp3 --target "$GITHUB_SHA" --title "Edited audio $GITHUB_RUN_ID" --notes "MP3 output from the emulator tag editor. Uploaded as a release asset."

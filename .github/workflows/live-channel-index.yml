@@ -1,0 +1,40 @@
+name: Live Channel Index Test
+on:
+  workflow_dispatch:
+    inputs:
+      channel_id:
+        description: Numeric channel ID (e.g. -100...)
+        required: true
+        type: string
+      admin_id:
+        description: Your numeric Telegram user ID; start the test bot first
+        required: true
+        type: string
+      last_message_id:
+        description: ID of the latest channel post (forwarded post origin)
+        required: true
+        type: string
+      max_messages:
+        description: Maximum recent IDs to scan (1-100)
+        default: '10'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run bounded live index test
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHANNEL_ID: ${{ inputs.channel_id }}
+          ADMIN_ID: ${{ inputs.admin_id }}
+          LAST_MESSAGE_ID: ${{ inputs.last_message_id }}
+          MAX_MESSAGES: ${{ inputs.max_messages }}
+        run: node --experimental-vm-modules scripts/live-channel-index.js

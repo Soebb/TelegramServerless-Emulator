@@ -1,0 +1,89 @@
+name: AudioJS M4A to MP3 V8 sandbox test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - initial-emulator
+    paths:
+      - '.github/workflows/audiojs-m4a-to-mp3.yml'
+      - 'scripts/test-audiojs-vm.mjs'
+      - 'tgcloud/music_downloader/lib/audiojs/**'
+      - 'tgcloud/music_downloader/lib/audiojs/converter.js'
+
+permissions:
+  contents: write
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout emulator
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify standalone AudioJS bundle
+        run: |
+          set -euo pipefail
+          test -s tgcloud/music_downloader/lib/audiojs/converter.js
+          grep -q 'export const convertToMp3' tgcloud/music_downloader/lib/audiojs/converter.js
+          mkdir -p output
+          echo "AudioJS bundle size: $(wc -c < tgcloud/music_downloader/lib/audiojs/converter.js) bytes"
+
+      - name: Download supplied M4A test file
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release download soundcloud-51462584750-1 --pattern track.m4a --dir output
+          mv output/track.m4a output/input.m4a
+          test -s output/input.m4a
+          echo "M4A input size: $(wc -c < output/input.m4a) bytes"
+
+      - name: Install ffprobe for input diagnostics
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Inspect input audio format
+        run: |
+          set -euo pipefail
+          file output/input.m4a
+          ffprobe -v error -show_format -show_streams -of json output/input.m4a
+          echo "First 64 bytes:"
+          xxd -l 64 output/input.m4a
+
+      - name: Run standalone AudioJS inside isolated V8 context (no npm, no FFmpeg)
+        run: |
+          set -euo pipefail
+          node --experimental-vm-modules scripts/test-audiojs-vm.mjs \
+            tgcloud/music_downloader/lib/audiojs/converter.js output/input.m4a output/track.mp3
+          test -s output/track.mp3
+          node --input-type=module -e "
+            import { readFile } from 'node:fs/promises';
+            const b = await readFile('output/track.mp3');
+            let p = b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33
+              ? 10 + (b[6] << 21 | b[7] << 14 | b[8] << 7 | b[9]) : 0;
+            let ok = false;
+            for (let i = p; i + 1 < Math.min(b.length, p + 4096); i++) {
+              if (b[i] === 0xff && (b[i + 1] & 0xe0) === 0xe0) { ok = true; break; }
+            }
+            if (!ok) throw new Error('Output has no MPEG audio frame sync');
+            console.log('MP3 frame validation passed; bytes:', b.length);
+          "
+
+      - name: Publish MP3 as a new release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: audiojs-v8-sandbox-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" output/track.mp3 \
+            --target "$GITHUB_SHA" \
+            --title "AudioJS V8 sandbox test #$GITHUB_RUN_ID" \
+            --notes "Converted the supplied track.m4a using the single prebuilt AudioJS converter.js inside an isolated V8 context. No npm install, Node-only runtime globals, or FFmpeg were exposed to the converter module. This is an emulator compatibility test, not proof of official Telegram Serverless compatibility."
