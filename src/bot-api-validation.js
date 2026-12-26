@@ -40,6 +40,7 @@ const number = v => typeof v === 'number' && Number.isFinite(v);
 const nonnegative = v => integer(v) && v >= 0;
 const anyString = v => typeof v === 'string';
 Object.assign(schemas, {
+  sendmessagedraft: { required: { chat_id: chat, draft_id: v => integer(v) && v !== 0 }, optional: { text: anyString } },
   sendlocation: required({ ...chatTarget, latitude: number, longitude: number }),
   sendvenue: required({ ...chatTarget, latitude: number, longitude: number, title: string, address: string }),
   sendcontact: required({ ...chatTarget, phone_number: string, first_name: string }),
@@ -235,6 +236,54 @@ function validateNested(name, p, fail) {
     for (const k of ['can_send_messages','can_send_audios','can_send_documents','can_send_photos','can_send_videos','can_send_video_notes','can_send_voice_notes','can_send_polls','can_send_other_messages','can_add_web_page_previews','can_change_info','can_invite_users','can_pin_messages','can_manage_topics'])
       optional(p.permissions[k], 'permissions.' + k, boolean);
   }
+  // Enforce raw text limits only when no formatting needs to be parsed.
+  const chars = v => [...v].length;
+  const bytes = v => new TextEncoder().encode(v).length;
+  const plain = (key, entities) => p.parse_mode === undefined && p[entities] === undefined;
+  if (['sendmessage','editmessagetext','sendmessagedraft'].includes(name) &&
+      p.text !== undefined && plain('text', 'entities') && chars(p.text) > 4096)
+    fail('text', 'must contain at most 4096 characters');
+  if (p.caption !== undefined && plain('caption', 'caption_entities') &&
+      chars(p.caption) > 1024) fail('caption', 'must contain at most 1024 characters');
+  if (name === 'sendpaidmedia') {
+    if (p.star_count > 25000) fail('star_count', 'must be between 1 and 25000');
+    if (p.media.length < 1 || p.media.length > 10) fail('media', 'must contain 1 to 10 items');
+    p.media.forEach((m, i) => {
+      const at = 'media[' + i + ']';
+      field(m, at, object);
+      field(m.type, at + '.type', v => ['photo','video','live_photo'].includes(v));
+      field(m.media, at + '.media', file);
+      if (m.type === 'live_photo') field(m.photo, at + '.photo', file);
+    });
+    optional(p.payload, 'payload', v => anyString(v) && bytes(v) <= 128);
+  }
+  if (name === 'sendinvoice') {
+    field(p.title, 'title', v => string(v) && chars(v) <= 32);
+    field(p.description, 'description', v => string(v) && chars(v) <= 255);
+    field(p.payload, 'payload', v => string(v) && bytes(v) <= 128);
+    field(p.currency, 'currency', v => typeof v === 'string' && /^[A-Z]{3}$/.test(v));
+    if (!p.prices.length || (p.currency === 'XTR' && p.prices.length !== 1))
+      fail('prices', 'must be nonempty and contain one item for XTR');
+    p.prices.forEach((price, i) => {
+      const at = 'prices[' + i + ']';
+      field(price, at, object);
+      field(price.label, at + '.label', string);
+      field(price.amount, at + '.amount', integer);
+    });
+    optional(p.max_tip_amount, 'max_tip_amount', nonnegative);
+    if (p.suggested_tip_amounts !== undefined) {
+      field(p.suggested_tip_amounts, 'suggested_tip_amounts', array);
+      let prev = 0;
+      if (p.suggested_tip_amounts.length > 4) fail('suggested_tip_amounts', 'must contain at most 4 items');
+      for (const tip of p.suggested_tip_amounts) {
+        if (!positive(tip) || tip <= prev || (p.max_tip_amount !== undefined && tip > p.max_tip_amount))
+          fail('suggested_tip_amounts', 'must be increasing positive amounts within max_tip_amount');
+        prev = tip;
+      }
+    }
+  }
+  if (name === 'answerprecheckoutquery' && p.ok === false)
+    field(p.error_message, 'error_message', string);
   if (name === 'sendpoll') {
     p.options.forEach((o, i) => {
       const at = 'options[' + i + ']';
