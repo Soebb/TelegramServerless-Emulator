@@ -14,7 +14,7 @@ export function taskQueue(db, root, clock = () => Date.now(), namespace = '', li
       let json; try { json=JSON.stringify(input); } catch { throw new TaskError('INVALID_REQUEST','Invalid task input'); }
       if (limits.maxInputBytes && Buffer.byteLength(json)>limits.maxInputBytes) throw new TaskError('LIMIT_EXCEEDED','Task input too large',{limit:'input_bytes'});
       const now=Math.floor(clock()/1000);
-      const at=opts.at instanceof Date ? Math.floor(opts.at.getTime()/1000) : opts.at;
+      const at=Object.prototype.toString.call(opts.at)==='[object Date]' ? Math.floor(opts.at.getTime()/1000) : opts.at;
       const due=at ?? now+(opts.delay ?? 0);
       if (!Number.isFinite(due) || due < now || due > now+86400) throw new TaskError('INVALID_REQUEST','Task must be within 24 hours');
       // Serialize the pending limit check and insert across local SQLite connections.
