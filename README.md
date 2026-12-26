@@ -174,3 +174,16 @@ Run **Live Runtime Probe** manually on the `initial-emulator` branch. Add a repo
 The local KV conditional writes and counters use SQLite transactions. Counter updates retain the existing TTL; a new counter's TTL applies only at creation. Key-length errors and invalid-key errors are distinguished. The schedule context includes the task name and scheduled timestamps.
 
 This is not a full implementation of Telegram's infrastructure. Local reads are immediately consistent; the cloud may have delayed reads unless `consistent: true` is requested. The emulator does not reproduce cloud capacity, cache eviction, listing/consistent-read rate limits, service outages, distributed scheduling, or undocumented quota/error details. Local cursor encoding and limit parameter labels are emulator-specific. The cloud's exact limits for these services are not all published. A local pass cannot establish cloud compatibility.
+
+## Local schema migrations and automatic worker
+
+`npm run run -- migrate --dry-run` previews changes against the local SQLite database. Code deployment does not migrate the database. Use `migrate` in a terminal to review safe changes together and warnings individually. In CI use `migrate --safe` to apply only safe changes; `--yes` also applies warnings (including drops). Manual and undocumented changes are never applied automatically. `--local` is accepted; this emulator always uses the local schema. For the movie project use `migrate:movie` with the same flags.
+
+- New tables, simple columns and indexes are safe; an index on at least 100,000 rows is locally classified as a warning (heuristic, not a Telegram threshold).
+- Mark a table or column with `.deprecated('reason')` to propose a warning drop. Simply removing it from the schema leaves it untouched and reports it as undocumented.
+- Type, nullability, default, storage-option and some constraint/index changes require manual review. Back up the database before destructive changes. SQLite limitations can prevent a drop; the transaction then rolls back.
+- The planner is a local approximation, not the official CLI. Complex constraints, generated expressions, and all SQLite schema variants are not fully diffed. Inspect the dry-run output and database before applying changes.
+
+Start `npm run run -- worker` to automatically poll due tasks and UTC schedules while the process remains alive. Queue and schedule polling run independently; scheduled runs are serialized. Ctrl+C or SIGTERM stops polling after current work completes. A task is claimed once, with no automatic retry after failure. `worker:once` runs one pass. The worker is local, not a permanent hosted service; closing the process stops it. A crash can leave a running task or schedule requiring manual recovery. No exactly-once delivery or cloud timing guarantees are provided.
+
+Official reference: https://core.telegram.org/bots/serverless/ (Migrations, Background tasks, Schedules, migrate CLI).
