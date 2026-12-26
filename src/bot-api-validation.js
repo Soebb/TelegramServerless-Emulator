@@ -333,6 +333,22 @@ function validateNested(name, p, fail) {
             optional(button.callback_data, b + '.callback_data', v =>
               typeof v === 'string' && new TextEncoder().encode(v).length >= 1 && new TextEncoder().encode(v).length <= 64);
             optional(button.url, b + '.url', string);
+            const actions = ['url','callback_data','web_app','login_url','switch_inline_query',
+              'switch_inline_query_current_chat','switch_inline_query_chosen_chat','copy_text','callback_game','pay'];
+            const present = actions.filter(k => button[k] !== undefined);
+            if (present.length > 1) fail(b, 'must not specify multiple button actions');
+            for (const k of ['switch_inline_query','switch_inline_query_current_chat'])
+              optional(button[k], b + '.' + k, anyString);
+            for (const k of ['web_app','login_url','switch_inline_query_chosen_chat','copy_text','callback_game'])
+              optional(button[k], b + '.' + k, object);
+            if (button.copy_text !== undefined)
+              field(button.copy_text.text, b + '.copy_text.text', v => string(v) && [...v].length <= 256);
+            if (button.web_app !== undefined)
+              field(button.web_app.url, b + '.web_app.url', string);
+            if (button.login_url !== undefined)
+              field(button.login_url.url, b + '.login_url.url', string);
+            optional(button.pay, b + '.pay', v => v === true);
+            if (button.pay && (i !== 0 || j !== 0)) fail(b + '.pay', 'must be the first button');
           }
         });
       });
