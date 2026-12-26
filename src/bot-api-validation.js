@@ -368,6 +368,15 @@ function validateNested(name, p, fail) {
       });
     }
   }
+  if (p.ephemeral_message_parameters !== undefined) {
+    const e = p.ephemeral_message_parameters;
+    field(e, 'ephemeral_message_parameters', object);
+    optional(e.receiver_user_id, 'ephemeral_message_parameters.receiver_user_id', positive);
+    optional(e.callback_query_id, 'ephemeral_message_parameters.callback_query_id', string);
+    optional(e.replace_callback_query_message, 'ephemeral_message_parameters.replace_callback_query_message', boolean);
+    if (e.receiver_user_id === undefined && e.callback_query_id === undefined)
+      fail('ephemeral_message_parameters', 'requires receiver_user_id or callback_query_id');
+  }
   if (p.reply_parameters !== undefined && object(p.reply_parameters)) {
     field(p.reply_parameters.message_id, 'reply_parameters.message_id', positive);
     optional(p.reply_parameters.chat_id, 'reply_parameters.chat_id', chat);
