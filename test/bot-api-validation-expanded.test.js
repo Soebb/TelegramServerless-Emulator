@@ -113,3 +113,13 @@ test('ephemeral callback replies may omit chat_id', () => {
   assert.throws(() => validateBotApi('sendMessage', {text:'hi'}), /chat_id/);
   assert.throws(() => validateBotApi('sendMessage', {chat_id:1,text:'hi',ephemeral_message_parameters:{}}), /ephemeral_message_parameters/);
 });
+
+test('ephemeral reply targets and disabled buttons', () => {
+  const base = {chat_id:1,text:'hello'};
+  assert.doesNotThrow(() => validateBotApi('sendMessage', {...base,reply_parameters:{ephemeral_message_id:7}}));
+  assert.doesNotThrow(() => validateBotApi('sendMessage', {...base,reply_parameters:{message_id:7,quote:'hi',quote_entities:[{type:'bold',offset:0,length:2}]}}));
+  assert.throws(() => validateBotApi('sendMessage', {...base,reply_parameters:{}}), /reply_parameters/);
+  assert.throws(() => validateBotApi('sendMessage', {...base,reply_parameters:{ephemeral_message_id:0}}), /ephemeral_message_id/);
+  assert.doesNotThrow(() => validateBotApi('sendMessage', {...base,reply_markup:{inline_keyboard:[[{text:'off',disabled:{}}]]}}));
+  assert.throws(() => validateBotApi('sendMessage', {...base,reply_markup:{inline_keyboard:[[{text:'off',disabled:{},callback_data:'x'}]]}}), /multiple button actions/);
+});
