@@ -176,10 +176,91 @@ export function validateBotApi(method, params = {}) {
         !params.message_ids.every(positive))
       fail('message_ids', 'must contain 1 to 100 positive integer IDs');
   }
-  if (name === 'sendpoll' && (params.options.length < 2 || params.options.length > 12))
-    fail('options', 'must contain 2 to 12 items');
+  if (name === 'sendpoll' && (params.options.length < 1 || params.options.length > 12))
+    fail('options', 'must contain 1 to 12 items');
+  validateNested(name, params, fail);
   if (['sendlocation', 'sendvenue', 'editmessagelivelocation'].includes(name)) {
     if (Math.abs(params.latitude) > 90) fail('latitude', 'must be between -90 and 90');
     if (Math.abs(params.longitude) > 180) fail('longitude', 'must be between -180 and 180');
+  }
+}
+
+/* Validate known nested structures without rejecting future fields or enum values. */
+function validateNested(name, p, fail) {
+  const field = (v, path, check) => {
+    if (!check(v)) fail(path, 'has invalid type or value');
+  };
+  const optional = (v, path, check) => {
+    if (v !== undefined) field(v, path, check);
+  };
+  const entityList = (v, path) => {
+    field(v, path, array);
+    v.forEach((e, i) => {
+      const at = path + '[' + i + ']';
+      field(e, at, object);
+      field(e.type, at + '.type', string);
+      field(e.offset, at + '.offset', nonnegative);
+      field(e.length, at + '.length', positive);
+    });
+  };
+  for (const key of ['entities', 'caption_entities', 'question_entities', 'explanation_entities', 'description_entities'])
+    if (p[key] !== undefined) entityList(p[key], key);
+  if (name === 'sendpoll') {
+    p.options.forEach((o, i) => {
+      const at = 'options[' + i + ']';
+      field(o, at, object);
+      field(o.text, at + '.text', v => string(v) && [...v].length <= 100);
+      optional(o.text_parse_mode, at + '.text_parse_mode', string);
+      if (o.text_entities !== undefined) entityList(o.text_entities, at + '.text_entities');
+    });
+    field(p.question, 'question', v => string(v) && [...v].length <= 300);
+    if (p.open_period !== undefined && p.close_date !== undefined)
+      fail('open_period', 'cannot be combined with close_date');
+    optional(p.open_period, 'open_period', v => integer(v) && v >= 5 && v <= 2628000);
+    if (p.correct_option_ids !== undefined) {
+      field(p.correct_option_ids, 'correct_option_ids', array);
+      let prev = -1;
+      for (const id of p.correct_option_ids) {
+        if (!nonnegative(id) || id >= p.options.length || id <= prev)
+          fail('correct_option_ids', 'must contain increasing valid option indexes');
+        prev = id;
+      }
+    }
+  }
+  if (name === 'setmycommands') {
+    if (p.commands.length > 100) fail('commands', 'must contain at most 100 items');
+    p.commands.forEach((c, i) => {
+      const at = 'commands[' + i + ']';
+      field(c, at, object);
+      field(c.command, at + '.command', v => typeof v === 'string' && /^[a-z0-9_]{1,32}$/.test(v));
+      field(c.description, at + '.description', v => string(v) && [...v].length <= 256);
+      optional(c.is_ephemeral, at + '.is_ephemeral', boolean);
+    });
+  }
+  if (p.reply_markup !== undefined && object(p.reply_markup)) {
+    const m = p.reply_markup;
+    for (const key of ['inline_keyboard', 'keyboard']) {
+      if (m[key] === undefined) continue;
+      field(m[key], 'reply_markup.' + key, array);
+      m[key].forEach((row, i) => {
+        const at = 'reply_markup.' + key + '[' + i + ']';
+        field(row, at, array);
+        row.forEach((button, j) => {
+          const b = at + '[' + j + ']';
+          if (key === 'keyboard' && typeof button === 'string') return;
+          field(button, b, object);
+          field(button.text, b + '.text', string);
+          if (key === 'inline_keyboard') {
+            optional(button.callback_data, b + '.callback_data', v =>
+              typeof v === 'string' && new TextEncoder().encode(v).length >= 1 && new TextEncoder().encode(v).length <= 64);
+            optional(button.url, b + '.url', string);
+          }
+        });
+      });
+    }
+  }
+  if (p.reply_parameters !== undefined && object(p.reply_parameters)) {
+    field(p.reply_parameters.message_id, 'reply_parameters.message_id', positive);
+    optional(p.reply_parameters.chat_id, 'reply_parameters.chat_id', chat);
   }
 }
