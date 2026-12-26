@@ -20,8 +20,7 @@ export function storage(filename = ':memory:', clock = () => Date.now()) {
       return decode(row.value, opts);
     }
     function decode(s, opts={}) {
-      if (s.startsWith('bigint:')) { const n=BigInt(s.slice(7)); return opts.bigint ? n : Number(n);
-        }); }
+      if (s.startsWith('bigint:')) { const n=BigInt(s.slice(7)); return opts.bigint ? n : Number(n); }
       const v=JSON.parse(s); return opts.bigint && Number.isInteger(v) ? BigInt(v) : v;
     }
     function write(k, v, { ttl } = {}) {
@@ -65,6 +64,7 @@ export function storage(filename = ':memory:', clock = () => Date.now()) {
         write(k,n,old===null ? opts : {});
         if(old!==null) db.prepare('UPDATE _emu_kv SET expires=? WHERE space=? AND key=?').run(existing.expires,space,k);
         return opts.bigint ? n : Number(n);
+        });
       },
       async decr(k,delta=1,opts={}) { return result.incr(k,-delta,{...opts,create:false}); }
     };
