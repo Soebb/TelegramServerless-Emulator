@@ -105,6 +105,30 @@ It is not a drop-in replacement for Telegram's hosted runtime.
 
 Run `npm test` with Node.js 22. The SDK compatibility workflow runs the test suite on pushes to `main`. These are local regression tests, not verification against Telegram's hosted service. Remaining differences include the full V8 isolate behavior, cloud limits and consistency, actual Mini App authentication and hosting, and undocumented SDK edge cases.
 
+## Runtime rules compatibility
+
+The bot code runs inside a V8 context with a deliberately restricted global
+environment, in both the normal VM path and the optional standalone worker.
+This follows the documented Telegram Serverless runtime rules as closely as
+the local Node.js-based emulator can:
+
+- Available globals: `console`, `TextEncoder`, `TextDecoder`, `crypto`
+  (Web Crypto: `subtle`, `getRandomValues`, `randomUUID`), `Intl`,
+  `WebAssembly`, and standard ECMAScript/V8 built-ins.
+- Not exposed as globals: `fetch`, timers (`setTimeout`, `setInterval`,
+  `queueMicrotask`), `structuredClone`, `URL`, `URLSearchParams`,
+  `atob`/`btoa`, `AbortController`, `Blob`, `Headers`,
+  `ReadableStream`, `process`, and `Buffer`.
+- Import network access from `sdk`; do not use a global `fetch`.
+- Only relative project modules and the supported `sdk` entry points can be
+  imported. Dynamic `import()` and Node.js built-ins such as `node:fs` are
+  unsupported.
+
+This is a compatibility boundary for bot code, not a security sandbox. The
+emulator itself still runs on Node.js and uses Node APIs outside the V8 context.
+A local test pass cannot prove exact equivalence with Telegram's hosted isolate.
+Run `npm test` to check the global allow/deny rules in both execution modes.
+
 ## Experimental capacity limits
 
 Opt in through `tgcloud.json`:
@@ -257,7 +281,7 @@ still applies. This is a local bridge, not a claim of platform equivalence.
 
 ### WebAssembly and worker SDK compatibility
 
-Both the normal VM and standalone worker expose the host Node.js WebAssembly implementation. This permits loading and instantiating WASM modules (including audio converters); actual Telegram runtime support and limits may differ. The worker also exports `BotApiError` from `sdk/api`, matching the normal runtime. Worker CPU and memory accounting has the limitations described above, particularly for WASM memory.
+Both the normal VM and standalone worker expose the WebAssembly implementation built into their V8 context. This permits loading and instantiating WASM modules (including audio converters); actual Telegram runtime support and limits may differ. The worker also exports `BotApiError` from `sdk/api`, matching the normal runtime. Worker CPU and memory accounting has the limitations described above, particularly for WASM memory.
 
 The automated WebAssembly/SDK test exercises both modes with a minimal module and checks SDK imports; it is not an end-to-end test of a particular bot or audio converter.
 

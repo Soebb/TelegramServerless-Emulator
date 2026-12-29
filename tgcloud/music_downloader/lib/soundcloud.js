@@ -1,12 +1,13 @@
 import { fetch } from 'sdk';
 import { downloadHls } from './hls.js';
+import { parseUrl } from '../../lib/url.js';
 export async function soundcloudTrack(url) {
-  const input=new URL(url);
+  const input=parseUrl(url);
   if(input.protocol!=='https:' || !['on.soundcloud.com','soundcloud.com','www.soundcloud.com'].includes(input.hostname)) throw new Error('Invalid SoundCloud URL');
   if(input.hostname==='on.soundcloud.com') {
     const redirect=await fetch(input.toString());
     if(!redirect.ok) throw new Error('Short link HTTP '+redirect.status);
-    const resolved=new URL(redirect.url);
+    const resolved=parseUrl(redirect.url);
     if(resolved.protocol!=='https:' || !['soundcloud.com','www.soundcloud.com'].includes(resolved.hostname)) throw new Error('Unexpected short link destination');
     url=resolved.toString();
   }
@@ -32,11 +33,11 @@ export async function soundcloudTrack(url) {
     const formats=streams.map(x=>`${x.format?.protocol||'unknown'}:${x.format?.mime_type||'unknown'}`);
     throw new Error('No supported stream; available formats: '+(formats.join(', ')||'none'));
   }
-  const u=new URL(s.url);
+  const u=parseUrl(s.url);
   if(u.protocol!=='https:'||u.hostname!=='api-v2.soundcloud.com') throw new Error('Unexpected endpoint');
   u.searchParams.set('client_id',id);
   const sr=await fetch(u.toString()); if(!sr.ok) throw new Error('Stream HTTP '+sr.status);
-  const m=new URL((await sr.json()).url);
+  const m=parseUrl((await sr.json()).url);
   if(m.protocol!=='https:'||!['sndcdn.com','soundcloud.cloud'].some(domain=>m.hostname===domain||m.hostname.endsWith('.'+domain))) throw new Error('Unexpected media host: '+m.hostname);
   if(s.format?.protocol==='hls') {
     const bytes=await downloadHls(m.toString());
