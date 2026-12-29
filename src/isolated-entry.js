@@ -5,7 +5,6 @@ import * as query from './query.js';
 import { KvError, CacheError } from './storage.js';
 import { TaskError } from './tasks.js';
 import { BotApiError } from './bot-api.js';
-import { withFloodWait } from './retry.js';
 import { EndpointError } from './sdk-errors.js';
 import { InputFile, FormData } from './http.js';
 import { pack, unpack, errorData, restoreError } from './worker-wire.js';
@@ -65,8 +64,8 @@ try {
     return {...r,headers:new Headers(r.headers),body,text,json:async()=>JSON.parse(await text())};
   };
   fetch.body={json:v=>({kind:'json',data:JSON.stringify(v),type:'application/json'}),form:v=>({kind:'form',data:new URLSearchParams(v).toString(),type:'application/x-www-form-urlencoded'}),text:v=>({kind:'text',data:String(v),type:'text/plain'})};
-  const sdk = bridgeApi ? {api, InputFile, FormData, fetch, db, kv, cache, tasks, KvError, CacheError, TaskError, EndpointError, BotApiError, withFloodWait} : {};
-  const modules = bridgeApi ? {'sdk/api':{api,BotApiError}, 'sdk/retry':{withFloodWait}, 'sdk/fetch':{fetch,InputFile,FormData}, 'sdk/db':Object.fromEntries(Object.entries(query).filter(([k])=>!['queryDb','migrate'].includes(k))), 'sdk/tasks':{tasks,TaskError}} : {};
+  const sdk = bridgeApi ? {api, InputFile, FormData, fetch, db, kv, cache, tasks, KvError, CacheError, TaskError, EndpointError, BotApiError} : {};
+  const modules = bridgeApi ? {'sdk/api':{api,BotApiError}, 'sdk/fetch':{fetch,InputFile,FormData}, 'sdk/db':Object.fromEntries(Object.entries(query).filter(([k])=>!['queryDb','migrate'].includes(k))), 'sdk/tasks':{tasks,TaskError}} : {};
   const result = await invoke(root,name,payload,{update,ctx,api:sdk,modules});
   if (externalBytes) reportMemory();
   clearInterval(memoryTimer);
