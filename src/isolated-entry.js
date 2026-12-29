@@ -46,8 +46,19 @@ try {
   const fetch = async (url,options={}) => {
     const r=await call('$fetch',[url,options]);
     let used=false;
-    const take=()=>{if(used)throw Error('Body already consumed');used=true;return r.bytes;};
-    const body={async bytes(){return take();},async *[Symbol.asyncIterator](){yield take();}};
+    const chunks=async function*(){
+      if(used) throw Error('Body already consumed');
+      used=true; let done=false;
+      try {
+        for (;;) { const part=await call('$fetch.next',[r.streamId]); if(part.done){done=true;break;} yield part.value; }
+      } finally { if(!done) await call('$fetch.close',[r.streamId]).catch(()=>{}); }
+    };
+    const body={ [Symbol.asyncIterator]:chunks, async bytes(){
+      const parts=[]; let size=0;
+      for await(const part of chunks()){parts.push(part);size+=part.length;}
+      const out=new Uint8Array(size);let offset=0;
+      for(const part of parts){out.set(part,offset);offset+=part.length;} return out;
+    }};
     const text=async()=>new TextDecoder().decode(take());
     return {...r,headers:new Headers(r.headers),body,text,json:async()=>JSON.parse(await text())};
   };
