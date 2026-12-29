@@ -1,3 +1,4 @@
+import { threadCpuSource, cpuTicks } from './thread-cpu.js';
 import { parentPort, workerData } from 'node:worker_threads';
 import { invoke } from './runtime.js';
 import * as query from './query.js';
@@ -28,7 +29,8 @@ const api = new Proxy({}, {get(target,key) {
   return (...args)=>call(key,args);
 }});
 try {
-  const {root,name,payload,update,ctx,bridgeApi} = workerData;
+  const {root,name,payload,update,ctx,bridgeApi,trackCpu} = workerData;
+  if (trackCpu) { const file=threadCpuSource(); parentPort.postMessage({kind:'cpu',file,baseline:cpuTicks(file)}); }
   const remote = (service, names) => Object.fromEntries(names.map(name=>[name,(...args)=>call('$'+service+'.'+name,args)]));
   const raw = remote('db',['all','get','values','run']);
   const db = query.queryDb(null,raw);
