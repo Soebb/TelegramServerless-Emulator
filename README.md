@@ -142,7 +142,7 @@ ArrayBuffer memory before and after touching an allocation (1–256 MiB).
 It does not measure Telegram's limits. ArrayBuffer memory is not equivalent to
 the JavaScript heap, and a VM context cannot enforce a heap quota.
 
-The [October 9 measurements](https://github.com/DaYzTm/telegram-serverless-limits) are observations from one bot. JS heap and ArrayBuffer limits are not enforced by this implementation. The API concurrency gate is an approximation, not a platform measurement. Node's VM does not provide per-context memory quotas; a separate process/isolate would be needed for meaningful memory enforcement. Local tests do not establish platform compatibility.
+The [October 9 measurements](https://github.com/DaYzTm/telegram-serverless-limits) are observations from one bot. The default VM mode does not enforce per-context heap or ArrayBuffer quotas. The optional worker mode adds a V8 old-generation limit and cooperative external-memory sampling; neither is a total memory cap. The API concurrency gate is an approximation, not a platform measurement. Local tests do not establish platform compatibility.
 
 ## Local CPU and V8 heap experiments
 
@@ -158,7 +158,7 @@ The CPU probe measures process CPU usage (user plus system time) in a child proc
 
 The worker probe sets V8's maxOldGenerationSizeMb and allocates ordinary JS arrays. The target is a count of chunks, not a precise number of MiB. The worker may exit with an out-of-memory error; this is expected when the limit is reached. The worker limit is not a total process memory limit and does not reliably constrain ArrayBuffer or WebAssembly memory. The separate ArrayBuffer probe reports local memory counters only.
 
-Integrating isolated execution with the existing SDK requires a host/worker bridge for asynchronous API calls, SQLite, streaming and cancellation. The current handler runtime still uses node:vm; its timeout is not a CPU budget. Neither probe changes handler execution or establishes Telegram's actual limits.
+These probes do not change handler execution or establish Telegram's actual limits. The default runtime uses node:vm; its timeout is not a CPU budget. The optional standalone worker described below provides a host bridge and sampled CPU accounting.
 
 
 ## Experimental standalone worker
@@ -182,14 +182,11 @@ old-generation limit. It terminates the worker after the wall-clock timeout
 a total memory limit, or a security sandbox. ArrayBuffer and native allocations
 are not reliably bounded by the V8 heap limit.
 
-The worker now bridges `api` from `sdk` and `sdk/api` to the host, including
-InputFile arguments. `InputFile` and `FormData` constructors are available from
-`sdk` and `sdk/fetch`. File stream results are not bridged; do not use
-`api.getFileStream` in this mode. The generic bridge is intended for ordinary
-serializable Bot API results only. Fetch, database, KV, cache, tasks, retry
-helpers and streaming are not yet bridged. Existing bots that depend on them
-must leave `standaloneWorker` disabled. Schema migration still uses the normal
-runtime. The default execution path is unchanged. The worker tests are included
+The worker bridges the Bot API, SDK fetch, SQLite, KV, cache and task enqueue;
+see the service and streaming notes below. InputFile arguments are supported.
+The generic API bridge is intended for ordinary serializable results; do not
+use `api.getFileStream` in this mode. Schema migration still uses the normal
+runtime. The default execution path is unchanged. Worker tests are included
 in `npm test`; they have not been verified against Telegram.
 
 ### Standalone worker services and CPU accounting
