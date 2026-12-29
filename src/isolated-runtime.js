@@ -79,7 +79,8 @@ export function invokeIsolated(root, name, payload, {
             if (!settled) worker.postMessage({kind:'reply',id:message.id,ok:true,value:pack(value)});
             return;
           }
-          if (message.method.startsWith('            const [service, method] = message.method.slice(1).split('.');
+          if (message.method.startsWith('$')) {
+            const [service, method] = message.method.slice(1).split('.');
             const allowed = {db:['all','get','values','run'],kv:['get','getMany','set','add','replace','delete','compareAndSwap','incr','decr','list','entries'],cache:['get','getMany','set','add','replace','delete','compareAndSwap','incr','decr'],tasks:['enqueue']};
             if (!allowed[service]?.includes(method) || !sdk[service]?.[method]) throw Error('Unsupported SDK method');
             const value = await sdk[service][method](...unpack(message.args));
