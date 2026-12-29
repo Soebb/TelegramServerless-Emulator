@@ -1,8 +1,9 @@
 import fs from 'node:fs/promises';
 import { invoke } from './runtime.js';
+import { invokeIsolated } from './isolated-runtime.js';
+import { concurrencyGate, limitApi } from './capacity.js';
 import { storage } from './storage.js';
 import * as query from './query.js';
-import { withFloodWait } from './retry.js';
 import { createFetch, InputFile, FormData } from './http.js';
 import { botApi, BotApiError } from './bot-api.js';
 import { taskQueue, TaskError } from './tasks.js';
@@ -14,15 +15,35 @@ import { EndpointError } from './sdk-errors.js';
 import { createInterface } from 'node:readline/promises';
 const [name = 'handlers/message', json = '{}'] = process.argv.slice(2);
 await fs.mkdir('.tgcloud', { recursive: true });
-const s = storage('.tgcloud/emulator.sqlite');
-const api = botApi({ token: process.env.BOT_TOKEN });
-const fetch = createFetch();
 const localConfig=JSON.parse(await fs.readFile('tgcloud.json','utf8').catch(e=>{ if(e.code==='ENOENT') return '{}'; throw e; }));
+const s = storage('.tgcloud/emulator.sqlite', () => Date.now(), localConfig.storageLimits ?? {});
+const rawApi = botApi({ token: process.env.BOT_TOKEN });
+const fetch = createFetch();
+const limits = localConfig.runtimeLimits ?? {};
+if (limits.enabled) {
+  const pageSize = Number(s.db.prepare('PRAGMA page_size').get().page_size);
+  const bytes = limits.sqliteBytes ?? 500 * 1024 * 1024;
+  if (!Number.isSafeInteger(bytes) || bytes < pageSize) throw Error('Invalid runtimeLimits.sqliteBytes');
+  s.db.exec('PRAGMA max_page_count=' + Math.floor(bytes / pageSize));
+}
+const cpuTimeoutMs = limits.enabled ? (limits.cpuTimeoutMs ?? 3000) : 0;
+if (limits.enabled && (!Number.isSafeInteger(cpuTimeoutMs) || cpuTimeoutMs < 1)) throw Error('Invalid runtimeLimits.cpuTimeoutMs');
+const api = limits.enabled ? limitApi(rawApi, concurrencyGate(limits.concurrentApiRequests ?? 8)) : rawApi;
+const invocationGate = limits.enabled ? concurrencyGate(limits.concurrentInvocations ?? 8) : null;
 const tasks = taskQueue(s.db, 'tgcloud', () => Date.now(), '', localConfig.localLimits ?? {});
-const sdk = { EndpointError, KvError, CacheError, withFloodWait, api, fetch, InputFile, FormData, BotApiError, db: query.queryDb(s.db), kv: s.kv, cache: s.cache, tasks, TaskError };
-const modules = { 'sdk/db': Object.fromEntries(Object.entries(query).filter(([k]) => !['queryDb','migrate'].includes(k))), 'sdk/api': { api, BotApiError }, 'sdk/fetch': { fetch, InputFile, FormData }, 'sdk/retry': { withFloodWait }, 'sdk/tasks': { tasks, TaskError } };
+const sdk = { EndpointError, KvError, CacheError, api, fetch, InputFile, FormData, BotApiError, db: query.queryDb(s.db), kv: s.kv, cache: s.cache, tasks, TaskError };
+const modules = { 'sdk/db': Object.fromEntries(Object.entries(query).filter(([k]) => !['queryDb','migrate'].includes(k))), 'sdk/api': { api, BotApiError }, 'sdk/fetch': { fetch, InputFile, FormData }, 'sdk/tasks': { tasks, TaskError } };
 const movieTasks = taskQueue(s.db, 'tgcloud', () => Date.now(), 'movie_search', localConfig.localLimits ?? {});
-const run = (entry, payload, ctx={}) => invoke('tgcloud',entry,payload,{api:entry.startsWith('movie_search/') ? {...sdk,tasks:movieTasks} : sdk,modules,ctx,update:entry.includes('handlers/') ? { [entry.split('/').at(-1)]:payload } : {}});
+const run = (entry, payload, ctx={}) => {
+  const execute = () => limits.enabled && limits.standaloneWorker === true
+    ? invokeIsolated('tgcloud', entry, payload, {
+        api, cpuTimeoutMs, sdk: entry.startsWith('movie_search/') ? {...sdk,tasks:movieTasks} : sdk, heapMb: limits.workerHeapMb ?? 128,
+        wallTimeoutMs: limits.workerWallTimeoutMs ?? 30000, externalBytes: limits.workerExternalBytes ?? 0,
+        ctx, update: entry.includes('handlers/') ? { [entry.split('/').at(-1)]:payload } : {}
+      })
+    : invoke('tgcloud',entry,payload,{cpuTimeoutMs,api:entry.startsWith('movie_search/') ? {...sdk,tasks:movieTasks} : sdk,modules,ctx,update:entry.includes('handlers/') ? { [entry.split('/').at(-1)]:payload } : {}});
+  return invocationGate ? invocationGate.run(execute) : execute();
+};
 try {
   if (name === 'migrate' || name === 'migrate:movie') {
     const schema = await invoke('tgcloud',name === 'migrate:movie' ? 'movie_search/schema' : 'schema',{}, {api:sdk,modules});

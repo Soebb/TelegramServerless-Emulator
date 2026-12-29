@@ -72,8 +72,8 @@ export function migrate(db,t) {
   db.exec('CREATE TABLE IF NOT EXISTS '+q(t._name)+' ('+defs.join(', ')+')'+(t._without?' WITHOUT ROWID':'')+(t._strict?(t._without?', STRICT':' STRICT'):''));
   for(const e of Object.values(t._extras)) if(e.kind==='index'||e.kind==='unique')db.exec('CREATE '+(e.kind==='unique'?'UNIQUE ':'')+'INDEX IF NOT EXISTS '+q(e.name)+' ON '+q(t._name)+' ('+e.cols.map(c=>isExpr(c)&&!c.name?c.text:q(c.name)).join(', ')+')'+(e.predicate?' WHERE '+e.predicate.text:''));
 }
-export function queryDb(db) {
-  const raw=rawDb(db);
+export function queryDb(db, remoteRaw=null) {
+  const raw=remoteRaw ?? rawDb(db);
   function select(projection){
     let t,where,order=[],limit,offset,group=[],having,distinct=false;
     const b={from(v){t=v;return b;},where(...v){where=v.length===1?v[0]:and(...v);return b;},orderBy(...v){order=v;return b;},limit(v){limit=v;return b;},offset(v){offset=v;return b;},groupBy(...v){group=v;return b;},having(v){having=v;return b;},distinct(){distinct=true;return b;},async all(){return execute('all');},async get(){return execute('get');},async values(){return execute('values');}};
@@ -108,9 +108,9 @@ export function queryDb(db) {
       else s='DELETE FROM '+q(t._name);
       if(where){s+=' WHERE ';add(as(where));}
       if(ret)s+=' RETURNING *';
-      const stmt=db.prepare(s);
-      if(ret){const rows=stmt.all(...p).map(r=>Object.fromEntries(Object.entries(cols).map(([k,c])=>[k,dec(r[c.name],c)])));return rows;}
-      const r=stmt.run(...p);return {rowsAffected:Number(r.changes),lastInsertRowid:Number(r.lastInsertRowid),rows:[]};
+      const result=await raw.run(expr(s,p));
+      if(ret)return result.rows.map(r=>Object.fromEntries(Object.entries(cols).map(([k,c])=>[k,dec(r[c.name],c)])));
+      return result;
     }};return b;
   }
   return {...raw,select,insert:t=>write('insert',t),update:t=>write('update',t),delete:t=>write('delete',t),async $count(t,w){const b=select({n:count()}).from(t);if(w)b.where(w);return (await b.get()).n;}};

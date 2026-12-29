@@ -25,8 +25,14 @@ export function cronMatches(expression,date) {
 // Tick only the current minute; no catch-up. Persistent claims prevent duplicate ticks.
 export function scheduler(db,config={},clock=()=>Date.now()) {
   db.exec('CREATE TABLE IF NOT EXISTS _emu_schedule (name TEXT PRIMARY KEY, minute INTEGER NOT NULL, running INTEGER NOT NULL DEFAULT 0)');
+  let ticking=Promise.resolve();
   return {
     async tick(run) {
+      const current=ticking.then(()=>this.runTick(run));
+      ticking=current.catch(()=>{});
+      return current;
+    },
+    async runTick(run) {
       const minute=Math.floor(clock()/60000)*60, results=[];
       for(const [name,s] of Object.entries(config.schedules??{})) {
         if(!/^[A-Za-z0-9_-]+$/.test(name)||!s||typeof s.task!=='string'||!/^[A-Za-z_][A-Za-z0-9_]*$/.test(s.task)) throw Error('Invalid schedule: '+name);

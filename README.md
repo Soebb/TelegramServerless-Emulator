@@ -50,16 +50,9 @@ A partial local validator checks required parameters and basic types before mock
 
 This is not a complete Bot API schema or a substitute for Telegram's server-side validation. It does not validate every nested object, permission, file ID, length limit or method-specific rule. See the [Bot API reference](https://core.telegram.org/bots/api). Run `npm test` for regression tests.
 
-## FloodWait and mock scenarios
+## Mock scenarios
 
-`withFloodWait` from `sdk/retry` is an emulator extension, not an official SDK API. It retries only errors with code 429 and a valid retry_after, with bounded retries and wait duration. Use explicitly around safe operations; other errors propagate.
-
-```js
-import { withFloodWait } from 'sdk/retry';
-await withFloodWait(() => api.sendMessage({ chat_id, text: 'Hello' }));
-```
-
-The host-side `src/mock-bot.js` fixture supports deterministic failures and file lookup. Tests cover simulated audio uploads, missing files and retry limits. These are unit scenarios, not full bot integration tests. No real Telegram messages are sent by these tests.
+The host-side `src/mock-bot.js` fixture supports deterministic failures and file lookup. Tests cover simulated audio uploads and missing files. These are unit scenarios, not full bot integration tests. No real Telegram messages are sent by these tests.
 
 ## Example bot scenarios
 
@@ -111,3 +104,183 @@ It is not a drop-in replacement for Telegram's hosted runtime.
 - Entry points support additional project namespaces without a hard-coded project list.
 
 Run `npm test` with Node.js 22. The SDK compatibility workflow runs the test suite on pushes to `main`. These are local regression tests, not verification against Telegram's hosted service. Remaining differences include the full V8 isolate behavior, cloud limits and consistency, actual Mini App authentication and hosting, and undocumented SDK edge cases.
+
+## Experimental capacity limits
+
+Opt in through `tgcloud.json`:
+
+```json
+{
+  "runtimeLimits": {
+    "enabled": true,
+    "cpuTimeoutMs": 3000,
+    "sqliteBytes": 524288000,
+    "concurrentApiRequests": 8,
+    "concurrentInvocations": 8
+  }
+}
+```
+
+Defaults when enabled: 3000 ms and 500 MiB. SQLite's max_page_count is set for the current connection, including schema and indexes; existing databases larger than the cap are not truncated. This is a local approximation, not a guarantee of Telegram's quota. The VM timeout covers module evaluation and the synchronous part of the handler only. It measures elapsed time, not CPU time, and does not limit asynchronous continuations or host-side work. It is not a security boundary. Do not run untrusted code.
+
+The optional concurrentApiRequests gate rejects excess in-flight Bot API calls with
+`CONCURRENCY_LIMIT` and releases slots on success or failure. It is shared across
+handlers in this CLI process, not across processes. This is a local policy, not
+a reproduction of Telegram's precise scheduling or error response. It does not
+limit arbitrary fetch calls. A separate concurrentInvocations gate bounds CLI run() invocations in the same process (default 8); the CLI is not an incoming HTTP server. Excess invocations are rejected, not queued. The two limits are independent emulator settings.
+
+For a bounded local allocation diagnostic, run
+`node scripts/probe-memory.js 16`. This reports Node heap, external and
+ArrayBuffer memory before and after touching an allocation (1–256 MiB).
+It does not measure Telegram's limits. ArrayBuffer memory is not equivalent to
+the JavaScript heap, and a VM context cannot enforce a heap quota.
+
+The [October 9 measurements](https://github.com/DaYzTm/telegram-serverless-limits) are observations from one bot. The default VM mode does not enforce per-context heap or ArrayBuffer quotas. The optional worker mode adds a V8 old-generation limit and cooperative external-memory sampling; neither is a total memory cap. The API concurrency gate is an approximation, not a platform measurement. Local tests do not establish platform compatibility.
+
+## Local CPU and V8 heap experiments
+
+These probes are standalone experiments, not handler enforcement or measurements of Telegram:
+
+```sh
+node scripts/probe-cpu.js
+node scripts/probe-worker-memory.js 128 160
+node scripts/probe-memory.js 16
+```
+
+The CPU probe measures process CPU usage (user plus system time) in a child process until approximately 3 seconds. Its 15-second watchdog is wall time. It does not impose a CPU budget on bot handlers.
+
+The worker probe sets V8's maxOldGenerationSizeMb and allocates ordinary JS arrays. The target is a count of chunks, not a precise number of MiB. The worker may exit with an out-of-memory error; this is expected when the limit is reached. The worker limit is not a total process memory limit and does not reliably constrain ArrayBuffer or WebAssembly memory. The separate ArrayBuffer probe reports local memory counters only.
+
+These probes do not change handler execution or establish Telegram's actual limits. The default runtime uses node:vm; its timeout is not a CPU budget. The optional standalone worker described below provides a host bridge and sampled CPU accounting.
+
+
+## Experimental standalone worker
+
+For an experimental handler using the Bot API bridge (or no SDK), enable:
+
+```json
+{
+  "runtimeLimits": {
+    "enabled": true,
+    "standaloneWorker": true,
+    "workerHeapMb": 128,
+    "workerWallTimeoutMs": 3000
+  }
+}
+```
+
+This opt-in path runs each handler or task in a fresh Node worker with a V8
+old-generation limit. It terminates the worker after the wall-clock timeout
+(including startup and waiting for I/O). This is **not** a CPU-time budget,
+a total memory limit, or a security sandbox. ArrayBuffer and native allocations
+are not reliably bounded by the V8 heap limit.
+
+The worker bridges the Bot API, SDK fetch, SQLite, KV, cache and task enqueue;
+see the service and streaming notes below. InputFile arguments are supported.
+The generic API bridge is intended for ordinary serializable results; do not
+use `api.getFileStream` in this mode. Schema migration still uses the normal
+runtime. The default execution path is unchanged. Worker tests are included
+in `npm test`; they have not been verified against Telegram.
+
+### Standalone worker services and CPU accounting
+
+With `runtimeLimits.enabled` and `runtimeLimits.standaloneWorker` enabled, the worker exposes the Bot API, SDK fetch, SQLite query builder and raw SQL, KV, cache and task enqueue through host-side RPC. Fetch now bridges response chunks on demand; the host adapter retains its 30 MiB response limit. Host-side operations can outlive a terminated worker; this is a development harness, not a security sandbox.
+
+On Linux, `runtimeLimits.cpuTimeoutMs` measures the worker thread's user and system CPU time using procfs, with a 20 ms polling interval and OS clock-tick resolution. This is a sampled CPU budget, not an exact hard limit. It excludes host-side SDK work and worker startup before the baseline. It requires procfs and the `getconf` command; non-Linux platforms explicitly reject CPU accounting. The independent `workerWallTimeoutMs` defaults to 30000 ms in the CLI and also includes I/O and startup. Worker heap limits do not bound total process memory or external ArrayBuffers. Without standaloneWorker, the older VM timeout remains synchronous-only.
+
+### Optional worker external-memory sampling
+
+With `runtimeLimits.enabled` and `standaloneWorker` enabled, set
+`workerExternalBytes` to a positive byte count to reject a worker when its
+reported Node `process.memoryUsage().external` exceeds that value. Zero (the
+default) disables the check. For example, 67108864 is a local 64 MiB budget,
+not a verified Telegram limit. External memory includes ArrayBuffer allocations
+and Node's own external allocations; it is not the worker's total RSS.
+
+The worker reports at startup, approximately every 20 ms while its event loop
+can run, and before returning a result. The host rejects with
+`EXTERNAL_MEMORY_LIMIT` and terminates the worker when a report exceeds the
+budget. This is cooperative, not a hard memory cap: synchronous code can block
+sampling, transient peaks can be missed, and allocations can exhaust the host
+before a report. It does not account for host-side SDK allocations or total
+process memory. The existing `workerHeapMb` limits V8 old generation separately;
+neither setting is a security boundary or an exact Telegram quota.
+
+### Optional local KV and cache capacity
+
+Set separate emulator quotas in `tgcloud.json`:
+
+```json
+{"storageLimits":{"kvBytes":1048576,"cacheBytes":1048576}
+```
+
+These are local test settings, not published Telegram quotas. Omit a setting
+for unlimited capacity. The emulator counts UTF-8 bytes of keys and serialized
+values, not SQLite file overhead. Expired entries do not count. A full KV store
+rejects new space with `LIMIT_EXCEEDED` (limit: `storage`); existing values can
+still be overwritten if the resulting store fits, and keys can be deleted.
+Cache evicts least-recently-used entries to make room; reads and writes count
+as use. An individual entry larger than the quota is rejected. Eviction order
+is local and approximate, not a guarantee of Telegram's implementation.
+
+The official docs describe rate limiting for KV listings and consistent reads
+but do not publish exact thresholds. Configure a shared sliding window for
+consistent reads and listings with both `kvRateCount` and `kvRateWindowMs`:
+
+```json
+{"storageLimits":{"kvRateCount":10,"kvRateWindowMs":1000}}
+```
+
+These example values are local policy, not measured Telegram limits. Omit both
+to disable rate limiting. Each consistent get/getMany or list/entries call
+consumes one slot, shared within a storage instance. A rejected call throws
+`RATE_LIMITED` with `parameters.retry_after` in whole seconds. Ordinary reads
+and cache operations are unaffected. The limiter is in memory and resets when
+the process restarts.
+
+### KV outage simulation
+
+Set `storageLimits.kvUnavailableRequests` to a positive integer in
+`tgcloud.json` to fail that many initial KV operations with `UNAVAILABLE`.
+The next operation succeeds normally, subject to other limits. The counter
+is shared per storage instance and resets on restart. Cache is unaffected.
+This is deterministic local fault injection, not a model of Telegram outage
+frequency. Rate limiting and outages are disabled by default.
+
+### Worker fetch streaming
+
+In standalone worker mode, response body chunks are requested from the host
+as the handler consumes them. `body.bytes()`, `text()` and `json()` still
+buffer the full body by design. Breaking an async iteration closes the stream;
+remaining streams are closed when the worker exits. The 30 MiB response limit
+still applies. This is a local bridge, not a claim of platform equivalence.
+
+### WebAssembly and worker SDK compatibility
+
+Both the normal VM and standalone worker expose the host Node.js WebAssembly implementation. This permits loading and instantiating WASM modules (including audio converters); actual Telegram runtime support and limits may differ. The worker also exports `BotApiError` from `sdk/api`, matching the normal runtime. Worker CPU and memory accounting has the limitations described above, particularly for WASM memory.
+
+The automated WebAssembly/SDK test exercises both modes with a minimal module and checks SDK imports; it is not an end-to-end test of a particular bot or audio converter.
+
+### Flood wait and durable retries
+
+The emulator does not provide `sdk/retry` or `withFloodWait` as SDK exports. For Telegram Serverless, prefer a project-local durable outbox over waiting on `setTimeout`: a delayed task runs in a new invocation and cannot resume the current JavaScript stack. This is an application pattern, not an automatic emulator feature.
+
+The [SentinelBotsLabs example](https://github.com/SentinelBotsLabs/telegram-serverless-bot) implements this pattern in [sender.js](https://github.com/SentinelBotsLabs/telegram-serverless-bot/blob/main/tgcloud/lib/outbound/sender.js), [outbox.js](https://github.com/SentinelBotsLabs/telegram-serverless-bot/blob/main/tgcloud/lib/outbound/outbox.js), and [drainOutbox.js](https://github.com/SentinelBotsLabs/telegram-serverless-bot/blob/main/tgcloud/tasks/drainOutbox.js).
+
+1. On a Bot API 429, read `error.parameters.retry_after` (the example checks `error.code`).
+2. Persist the method, serializable parameters, due time, attempt count and status in SQLite. Use a unique deduplication key when appropriate.
+3. Wake a task with `tasks.enqueue('drainOutbox', {}, { delay: seconds })`. Telegram documents a maximum delay of 24 hours; for longer waits keep the due time in SQLite and use a schedule.
+4. The task selects due rows, claims each atomically, sends it, and marks it sent. On another 429, update the due time and enqueue again; bound attempts and handle permanent errors separately.
+5. Configure a cron schedule in `tgcloud.jsonc` as a safety net if enqueue fails or a worker stops. The example runs every minute. Keep rows until their outcome is recorded.
+
+For example, the schedule declaration is:
+
+```jsonc
+{
+  "schedules": {
+    "drain-outbox": { "task": "drainOutbox", "cron": "* * * * *" }
+  }
+}
+```
+
+See the linked source for the full schema, rate gate, task and recovery logic. The task name must match the deployed task. Enqueue can fail (including when the per-invocation limit is reached), so persist first and retain the cron fallback. A crash after Telegram accepts a send but before the database records success can still produce duplicates; this is not exactly-once delivery. Do not blindly retry non-idempotent operations or defer time-critical acknowledgments. No existing bot is modified by this documentation example.
