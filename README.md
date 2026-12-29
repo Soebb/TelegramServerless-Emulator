@@ -191,3 +191,9 @@ helpers and streaming are not yet bridged. Existing bots that depend on them
 must leave `standaloneWorker` disabled. Schema migration still uses the normal
 runtime. The default execution path is unchanged. The worker tests are included
 in `npm test`; they have not been verified against Telegram.
+
+### Standalone worker services and CPU accounting
+
+With `runtimeLimits.enabled` and `runtimeLimits.standaloneWorker` enabled, the worker exposes the Bot API, SDK fetch, SQLite query builder and raw SQL, KV, cache and task enqueue through host-side RPC. Fetch currently buffers the complete response (up to the host adapter's 30 MiB limit) before returning it; it is not a streaming network bridge. Host-side operations can outlive a terminated worker; this is a development harness, not a security sandbox.
+
+On Linux, `runtimeLimits.cpuTimeoutMs` measures the worker thread's user and system CPU time using procfs, with a 20 ms polling interval and OS clock-tick resolution. This is a sampled CPU budget, not an exact hard limit. It excludes host-side SDK work and worker startup before the baseline. It requires procfs and the `getconf` command; non-Linux platforms explicitly reject CPU accounting. The independent `workerWallTimeoutMs` defaults to 30000 ms in the CLI and also includes I/O and startup. Worker heap limits do not bound total process memory or external ArrayBuffers. Without standaloneWorker, the older VM timeout remains synchronous-only.
