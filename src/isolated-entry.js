@@ -9,6 +9,11 @@ import { InputFile, FormData } from './http.js';
 import { pack, unpack, errorData, restoreError } from './worker-wire.js';
 const pending = new Map();
 let sequence = 0;
+// Cooperative sampling: blocked event loops cannot report memory until they yield.
+let memoryTimer;
+function reportMemory() {
+  parentPort.postMessage({kind:'memory', external:process.memoryUsage().external});
+}
 parentPort.on('message', message => {
   if (message.kind !== 'reply') return;
   const p = pending.get(message.id);
@@ -29,7 +34,8 @@ const api = new Proxy({}, {get(target,key) {
   return (...args)=>call(key,args);
 }});
 try {
-  const {root,name,payload,update,ctx,bridgeApi,trackCpu} = workerData;
+  const {root,name,payload,update,ctx,bridgeApi,trackCpu,externalBytes} = workerData;
+  if (externalBytes) { reportMemory(); memoryTimer=setInterval(reportMemory,20); }
   if (trackCpu) { const file=threadCpuSource(); parentPort.postMessage({kind:'cpu',file,baseline:cpuTicks(file)}); }
   const remote = (service, names) => Object.fromEntries(names.map(name=>[name,(...args)=>call('$'+service+'.'+name,args)]));
   const raw = remote('db',['all','get','values','run']);
@@ -49,7 +55,10 @@ try {
   const sdk = bridgeApi ? {api, InputFile, FormData, fetch, db, kv, cache, tasks, KvError, CacheError, TaskError, EndpointError} : {};
   const modules = bridgeApi ? {'sdk/api':{api}, 'sdk/fetch':{fetch,InputFile,FormData}, 'sdk/db':Object.fromEntries(Object.entries(query).filter(([k])=>!['queryDb','migrate'].includes(k))), 'sdk/tasks':{tasks,TaskError}} : {};
   const result = await invoke(root,name,payload,{update,ctx,api:sdk,modules});
+  if (externalBytes) reportMemory();
+  clearInterval(memoryTimer);
   parentPort.postMessage({kind:'result',ok:true,result:pack(result)});
 } catch (error) {
+  clearInterval(memoryTimer);
   parentPort.postMessage({kind:'result',ok:false,error:errorData(error)});
 }
