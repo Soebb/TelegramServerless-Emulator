@@ -143,3 +143,19 @@ It does not measure Telegram's limits. ArrayBuffer memory is not equivalent to
 the JavaScript heap, and a VM context cannot enforce a heap quota.
 
 The [October 9 measurements](https://github.com/DaYzTm/telegram-serverless-limits) are observations from one bot. JS heap and ArrayBuffer limits are not enforced by this implementation. The API concurrency gate is an approximation, not a platform measurement. Node's VM does not provide per-context memory quotas; a separate process/isolate would be needed for meaningful memory enforcement. Local tests do not establish platform compatibility.
+
+## Local CPU and V8 heap experiments
+
+These probes are standalone experiments, not handler enforcement or measurements of Telegram:
+
+```sh
+node scripts/probe-cpu.js
+node scripts/probe-worker-memory.js 128 160
+node scripts/probe-memory.js 16
+```
+
+The CPU probe measures process CPU usage (user plus system time) in a child process until approximately 3 seconds. Its 15-second watchdog is wall time. It does not impose a CPU budget on bot handlers.
+
+The worker probe sets V8's maxOldGenerationSizeMb and allocates ordinary JS arrays. The target is a count of chunks, not a precise number of MiB. The worker may exit with an out-of-memory error; this is expected when the limit is reached. The worker limit is not a total process memory limit and does not reliably constrain ArrayBuffer or WebAssembly memory. The separate ArrayBuffer probe reports local memory counters only.
+
+Integrating isolated execution with the existing SDK requires a host/worker bridge for asynchronous API calls, SQLite, streaming and cancellation. The current handler runtime still uses node:vm; its timeout is not a CPU budget. Neither probe changes handler execution or establishes Telegram's actual limits.
