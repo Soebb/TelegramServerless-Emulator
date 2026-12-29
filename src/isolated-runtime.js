@@ -20,6 +20,7 @@ export function invokeIsolated(root, name, payload, {
       workerData: { root: path.resolve(root), name, payload, update, ctx, bridgeApi: !!api || !!sdk.fetch, trackCpu: !!cpuTimeoutMs, externalBytes },
       resourceLimits: { maxOldGenerationSizeMb: heapMb }
     });
+    const streams = new Map(); let streamId = 0;
     let settled = false, cpuTimer, cpuSource;
     const finish = (error, value) => {
       if (settled) return;
@@ -27,6 +28,8 @@ export function invokeIsolated(root, name, payload, {
       clearTimeout(timer);
       clearInterval(cpuTimer);
       if (error) reject(error); else resolve(value);
+      for (const it of streams.values()) void it.return?.().catch(()=>{});
+      streams.clear();
       void worker.terminate();
     };
     const timer = setTimeout(() => {
@@ -60,11 +63,57 @@ export function invokeIsolated(root, name, payload, {
             if (!sdk.fetch) throw Error('Fetch unavailable');
             const [url, options] = unpack(message.args);
             const response = await sdk.fetch(url, options);
-            const value = {status:response.status,statusText:response.statusText,ok:response.ok,url:response.url,headers:[...response.headers.entries()],bytes:await response.body.bytes()};
+            const id=++streamId; streams.set(id,response.body[Symbol.asyncIterator]());
+            const value = {status:response.status,statusText:response.statusText,ok:response.ok,url:response.url,headers:[...response.headers.entries()],streamId:id};
             if (!settled) worker.postMessage({kind:'reply',id:message.id,ok:true,value:pack(value)});
             return;
           }
-          if (message.method.startsWith('$')) {
+          if (message.method === '$fetch.next' || message.method === '$fetch.close') {
+            const [id]=unpack(message.args), it=streams.get(id);
+            if (!it) throw Error('Unknown response stream');
+            let value;
+            try {
+              if (message.method==='$fetch.close') { await it.return?.(); streams.delete(id); value=null; }
+              else { value=await it.next(); if(value.done) streams.delete(id); }
+            } catch(e) { streams.delete(id); throw e; }
+            if (!settled) worker.postMessage({kind:'reply',id:message.id,ok:true,value:pack(value)});
+            return;
+          }
+          if (message.method.startsWith('
+            const [service, method] = message.method.slice(1).split('.');
+            const allowed = {db:['all','get','values','run'],kv:['get','getMany','set','add','replace','delete','compareAndSwap','incr','decr','list','entries'],cache:['get','getMany','set','add','replace','delete','compareAndSwap','incr','decr'],tasks:['enqueue']};
+            if (!allowed[service]?.includes(method) || !sdk[service]?.[method]) throw Error('Unsupported SDK method');
+            const value = await sdk[service][method](...unpack(message.args));
+            if (!settled) worker.postMessage({kind:'reply',id:message.id,ok:true,value:pack(value)});
+            return;
+          }
+          if (!api || typeof message.method !== 'string' || ['then','constructor','__proto__','prototype'].includes(message.method)) throw Error('Unsupported API method');
+          const fn = api[message.method];
+          if (typeof fn !== 'function') throw Error('Unsupported API method');
+          const value = await fn(...unpack(message.args));
+          if (!settled) worker.postMessage({kind:'reply',id:message.id,ok:true,value:pack(value)});
+        } catch(e) {
+          if (!settled) worker.postMessage({kind:'reply',id:message.id,ok:false,error:errorData(e)});
+        }
+      } else if (message.kind === 'result') {
+        if (cpuSource) {
+          try {
+            if ((cpuTicks(cpuSource.file)-cpuSource.baseline)*1000/ticksPerSecond >= cpuTimeoutMs) {
+              const e=Error('Worker CPU budget exceeded'); e.code='CPU_TIMEOUT'; finish(e); return;
+            }
+          } catch(e) { finish(e); return; }
+        }
+        if (message.ok) finish(null,unpack(message.result));
+        else finish(restoreError(message.error));
+      }
+    });
+    worker.once('error', error => finish(error));
+    worker.once('exit', code => {
+      if (!settled) finish(new Error('Isolated worker exited before result: ' + code));
+    });
+  });
+}
+)) {
             const [service, method] = message.method.slice(1).split('.');
             const allowed = {db:['all','get','values','run'],kv:['get','getMany','set','add','replace','delete','compareAndSwap','incr','decr','list','entries'],cache:['get','getMany','set','add','replace','delete','compareAndSwap','incr','decr'],tasks:['enqueue']};
             if (!allowed[service]?.includes(method) || !sdk[service]?.[method]) throw Error('Unsupported SDK method');
