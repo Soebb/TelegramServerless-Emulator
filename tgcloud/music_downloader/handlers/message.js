@@ -3,10 +3,11 @@ import { soundcloudTrack } from '../lib/soundcloud.js';
 import { youtubeTrack } from '../lib/youtube.js';
 import { prepareMp3 } from '../lib/prepare-mp3.js';
 import { inspectSource } from '../lib/source-probe.js';
+import { parseUrl } from '../../lib/url.js';
 
 async function downloadArtwork(url, allowedHosts, maxBytes) {
   try {
-    const u = new URL(url);
+    const u = parseUrl(url);
     if (u.protocol !== 'https:' || !allowedHosts.some(host => u.hostname === host || u.hostname.endsWith('.' + host))) return;
     const r = await fetch(u.toString());
     const mime = r.headers.get('content-type')?.split(';')[0];
