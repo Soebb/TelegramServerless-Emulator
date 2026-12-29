@@ -1,12 +1,13 @@
 import { downloadHls } from './hls.js';
 import { fetch } from 'sdk';
+import { parseUrl } from '../../lib/url.js';
 
 const MAX_AUDIO = 30 * 1000 * 1000;
 const VIDEO_ID = /^[a-zA-Z0-9_-]{11}$/;
 
 export function youtubeVideoId(input) {
   let u;
-  try { u = new URL(input); } catch { throw new Error('Invalid YouTube URL'); }
+  try { u = parseUrl(input); } catch { throw new Error('Invalid YouTube URL'); }
   if (u.protocol !== 'https:') throw new Error('YouTube links must use HTTPS');
   const host = u.hostname.toLowerCase();
   let id = '';
@@ -107,7 +108,7 @@ export async function youtubeTrack(input) {
   let streamError;
   for (const format of formats) {
     try {
-      const media = new URL(format.url);
+      const media = parseUrl(format.url);
       if (media.protocol !== 'https:' || !(media.hostname === 'googlevideo.com' || media.hostname.endsWith('.googlevideo.com'))) {
         throw new Error('Unexpected YouTube media host');
       }
