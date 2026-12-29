@@ -221,7 +221,7 @@ neither setting is a security boundary or an exact Telegram quota.
 Set separate emulator quotas in `tgcloud.json`:
 
 ```json
-{"storageLimits":{"kvBytes":1048576,"cacheBytes":1048576}}
+{"storageLimits":{"kvBytes":1048576,"cacheBytes":1048576}
 ```
 
 These are local test settings, not published Telegram quotas. Omit a setting
