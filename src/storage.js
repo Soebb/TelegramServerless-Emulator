@@ -8,9 +8,13 @@ export function storage(filename = ':memory:', clock = () => Date.now(), limits 
   db.exec('PRAGMA foreign_keys=OFF; CREATE TABLE IF NOT EXISTS _emu_kv (space TEXT, key TEXT, value TEXT NOT NULL, expires INTEGER, PRIMARY KEY(space,key)); CREATE TABLE IF NOT EXISTS _emu_tasks (id INTEGER PRIMARY KEY, name TEXT, input TEXT, enqueued INTEGER, due INTEGER, status TEXT DEFAULT \'pending\', error TEXT)');
   // Optional local quotas; values are emulator policy, not Telegram limits.
   for (const [k,v] of Object.entries(limits)) {
-    if (!['kvBytes','cacheBytes','kvRateCount','kvRateWindowMs'].includes(k) || !Number.isSafeInteger(v) || v < 1) throw new RangeError('Invalid storage limit: '+k);
+    if (!['kvBytes','cacheBytes','kvRateCount','kvRateWindowMs','kvUnavailableRequests'].includes(k) || !Number.isSafeInteger(v) || v < 1) throw new RangeError('Invalid storage limit: '+k);
   }
   if ((limits.kvRateCount === undefined) !== (limits.kvRateWindowMs === undefined)) throw new RangeError('Set both kvRateCount and kvRateWindowMs');
+  let unavailableRemaining=limits.kvUnavailableRequests ?? 0;
+  function checkAvailable() {
+    if (unavailableRemaining > 0) { unavailableRemaining--; throw new KvError('UNAVAILABLE','Simulated KV outage'); }
+  }
   const rateTimes = [];
   function checkRate() {
     if (limits.kvRateCount === undefined) return;
@@ -115,6 +119,12 @@ export function storage(filename = ':memory:', clock = () => Date.now(), limits 
       }
       result.list=async opts=>page(opts);
       result.entries=async opts=>page(opts,true);
+    }
+    if (space==='kv') {
+      // Fault injection applies once per public operation, not to internal atomic reads.
+      for (const [name,fn] of Object.entries(result)) {
+        result[name]=async (...args)=>{ checkAvailable(); return fn(...args); };
+      }
     }
     return result;
   }
