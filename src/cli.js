@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import { invoke } from './runtime.js';
+import { invokeIsolated } from './isolated-runtime.js';
 import { concurrencyGate, limitApi } from './capacity.js';
 import { storage } from './storage.js';
 import * as query from './query.js';
@@ -35,7 +36,13 @@ const sdk = { EndpointError, KvError, CacheError, withFloodWait, api, fetch, Inp
 const modules = { 'sdk/db': Object.fromEntries(Object.entries(query).filter(([k]) => !['queryDb','migrate'].includes(k))), 'sdk/api': { api, BotApiError }, 'sdk/fetch': { fetch, InputFile, FormData }, 'sdk/retry': { withFloodWait }, 'sdk/tasks': { tasks, TaskError } };
 const movieTasks = taskQueue(s.db, 'tgcloud', () => Date.now(), 'movie_search', localConfig.localLimits ?? {});
 const run = (entry, payload, ctx={}) => {
-  const execute = () => invoke('tgcloud',entry,payload,{cpuTimeoutMs,api:entry.startsWith('movie_search/') ? {...sdk,tasks:movieTasks} : sdk,modules,ctx,update:entry.includes('handlers/') ? { [entry.split('/').at(-1)]:payload } : {}});
+  const execute = () => limits.enabled && limits.standaloneWorker === true
+    ? invokeIsolated('tgcloud', entry, payload, {
+        heapMb: limits.workerHeapMb ?? 128,
+        wallTimeoutMs: limits.workerWallTimeoutMs ?? 3000,
+        ctx, update: entry.includes('handlers/') ? { [entry.split('/').at(-1)]:payload } : {}
+      })
+    : invoke('tgcloud',entry,payload,{cpuTimeoutMs,api:entry.startsWith('movie_search/') ? {...sdk,tasks:movieTasks} : sdk,modules,ctx,update:entry.includes('handlers/') ? { [entry.split('/').at(-1)]:payload } : {}});
   return invocationGate ? invocationGate.run(execute) : execute();
 };
 try {
