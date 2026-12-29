@@ -39,7 +39,7 @@ const run = (entry, payload, ctx={}) => {
   const execute = () => limits.enabled && limits.standaloneWorker === true
     ? invokeIsolated('tgcloud', entry, payload, {
         api, cpuTimeoutMs, sdk: entry.startsWith('movie_search/') ? {...sdk,tasks:movieTasks} : sdk, heapMb: limits.workerHeapMb ?? 128,
-        wallTimeoutMs: limits.workerWallTimeoutMs ?? 30000,
+        wallTimeoutMs: limits.workerWallTimeoutMs ?? 30000, externalBytes: limits.workerExternalBytes ?? 0,
         ctx, update: entry.includes('handlers/') ? { [entry.split('/').at(-1)]:payload } : {}
       })
     : invoke('tgcloud',entry,payload,{cpuTimeoutMs,api:entry.startsWith('movie_search/') ? {...sdk,tasks:movieTasks} : sdk,modules,ctx,update:entry.includes('handlers/') ? { [entry.split('/').at(-1)]:payload } : {}});
