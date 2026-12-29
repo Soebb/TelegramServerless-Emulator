@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 // Trusted development code only: node:vm is not a security boundary.
-export async function invoke(root, name, payload, { update = {}, api = {}, modules = {}, log = console, ctx = {} } = {}) {
+export async function invoke(root, name, payload, { update = {}, api = {}, modules = {}, log = console, ctx = {}, cpuTimeoutMs = 0 } = {}) {
   root = path.resolve(root);
   const schemaEntry = /^(?:[A-Za-z_][A-Za-z0-9_]*\/)?schema$/.test(name);
   if (!schemaEntry && !/^(?:[A-Za-z_][A-Za-z0-9_]*\/)?(handlers|tasks|endpoints)\/[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw Error('Invalid entry name');
@@ -30,8 +30,18 @@ export async function invoke(root, name, payload, { update = {}, api = {}, modul
     if (!specifier.startsWith('.') || !specifier.endsWith('.js')) throw Error('Unsupported import: ' + specifier);
     return load(path.resolve(path.dirname(parent.identifier), specifier));
   });
-  await entry.evaluate();
+  const timeout = cpuTimeoutMs ? { timeout: cpuTimeoutMs } : {};
+  await entry.evaluate(timeout);
   if (schemaEntry) return entry.namespace;
   if (typeof entry.namespace.default !== 'function') throw Error('Missing default handler');
-  return entry.namespace.default(payload, { update, ...ctx });
+  if (!cpuTimeoutMs) return entry.namespace.default(payload, { update, ...ctx });
+  // VM timeout covers synchronous execution only, not continuations after await.
+  context.__emuCall = entry.namespace.default;
+  context.__emuPayload = payload;
+  context.__emuContext = { update, ...ctx };
+  try {
+    return vm.runInContext('__emuCall(__emuPayload, __emuContext)', context, { timeout: cpuTimeoutMs });
+  } finally {
+    delete context.__emuCall; delete context.__emuPayload; delete context.__emuContext;
+  }
 }
