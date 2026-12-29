@@ -3,9 +3,15 @@ import { isDeepStrictEqual } from 'node:util';
 
 export class KvError extends Error { constructor(type, message, parameters={}) { super(message); this.type=type; this.parameters=parameters; } }
 export class CacheError extends KvError {}
-export function storage(filename = ':memory:', clock = () => Date.now()) {
+export function storage(filename = ':memory:', clock = () => Date.now(), limits = {}) {
   const db = new DatabaseSync(filename);
   db.exec('PRAGMA foreign_keys=OFF; CREATE TABLE IF NOT EXISTS _emu_kv (space TEXT, key TEXT, value TEXT NOT NULL, expires INTEGER, PRIMARY KEY(space,key)); CREATE TABLE IF NOT EXISTS _emu_tasks (id INTEGER PRIMARY KEY, name TEXT, input TEXT, enqueued INTEGER, due INTEGER, status TEXT DEFAULT \'pending\', error TEXT)');
+  // Optional local quotas; values are emulator policy, not Telegram limits.
+  for (const [k,v] of Object.entries(limits)) {
+    if (!['kvBytes','cacheBytes'].includes(k) || !Number.isSafeInteger(v) || v < 1) throw new RangeError('Invalid storage limit: '+k);
+  }
+  db.exec('CREATE TABLE IF NOT EXISTS _emu_cache_access (key TEXT PRIMARY KEY, seq INTEGER NOT NULL)');
+  const touch = k => db.prepare('INSERT OR REPLACE INTO _emu_cache_access VALUES (?,(SELECT COALESCE(MAX(seq),0)+1 FROM _emu_cache_access))').run(k);
   function store(space) {
     const error = (type, message, parameters={}) => new (space === 'kv' ? KvError : CacheError)(type, message, parameters);
     function key(k) {
@@ -17,6 +23,7 @@ export function storage(filename = ':memory:', clock = () => Date.now()) {
       const row = db.prepare('SELECT value,expires FROM _emu_kv WHERE space=? AND key=?').get(space,key(k));
       if (!row) return null;
       if (row.expires !== null && row.expires <= clock()) { db.prepare('DELETE FROM _emu_kv WHERE space=? AND key=?').run(space,k); return null; }
+      if (space==='cache') touch(k);
       return decode(row.value, opts);
     }
     function decode(s, opts={}) {
@@ -30,7 +37,23 @@ export function storage(filename = ':memory:', clock = () => Date.now()) {
       if (v == null || (typeof v !== 'bigint' && !valid(v))) throw error('INVALID_REQUEST','Invalid JSON value');
       const s = typeof v === 'bigint' ? 'bigint:'+v.toString() : JSON.stringify(v);
       if (Buffer.byteLength(s) > 65536) throw error('LIMIT_EXCEEDED','Value too large',{limit:'value_bytes'});
+      const cap = space==='kv' ? limits.kvBytes : limits.cacheBytes;
+      if (cap !== undefined) {
+        const now=clock();
+        db.prepare('DELETE FROM _emu_kv WHERE space=? AND expires IS NOT NULL AND expires<=?').run(space,now);
+        const size = () => Number(db.prepare('SELECT COALESCE(SUM(length(CAST(key AS BLOB))+length(CAST(value AS BLOB))),0) n FROM _emu_kv WHERE space=? AND key<>?').get(space,k).n);
+        const needed=Buffer.byteLength(k)+Buffer.byteLength(s);
+        if (needed>cap) throw error('LIMIT_EXCEEDED','Store full',{limit:'storage'});
+        if (space==='kv' && size()+needed>cap) throw error('LIMIT_EXCEEDED','Store full',{limit:'storage'});
+        while (space==='cache' && size()+needed>cap) {
+          const victim=db.prepare("SELECT v.key FROM _emu_kv v LEFT JOIN _emu_cache_access a ON v.key=a.key WHERE v.space='cache' AND v.key<>? ORDER BY COALESCE(a.seq,0),v.key LIMIT 1").get(k);
+          if (!victim) throw error('LIMIT_EXCEEDED','Store full',{limit:'storage'});
+          db.prepare("DELETE FROM _emu_kv WHERE space='cache' AND key=?").run(victim.key);
+          db.prepare('DELETE FROM _emu_cache_access WHERE key=?').run(victim.key);
+        }
+      }
       db.prepare('INSERT OR REPLACE INTO _emu_kv VALUES (?,?,?,?)').run(space,k,s,ttl === undefined ? (space === 'cache' ? clock()+2592000000 : null) : clock()+ttl*1000);
+      if (space==='cache') touch(k);
     }
     function atomic(fn) {
       db.exec('BEGIN IMMEDIATE');
