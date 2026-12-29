@@ -111,3 +111,21 @@ It is not a drop-in replacement for Telegram's hosted runtime.
 - Entry points support additional project namespaces without a hard-coded project list.
 
 Run `npm test` with Node.js 22. The SDK compatibility workflow runs the test suite on pushes to `main`. These are local regression tests, not verification against Telegram's hosted service. Remaining differences include the full V8 isolate behavior, cloud limits and consistency, actual Mini App authentication and hosting, and undocumented SDK edge cases.
+
+## Experimental capacity limits
+
+Opt in through `tgcloud.json`:
+
+```json
+{
+  "runtimeLimits": {
+    "enabled": true,
+    "cpuTimeoutMs": 3000,
+    "sqliteBytes": 524288000
+  }
+}
+```
+
+Defaults when enabled: 3000 ms and 500 MiB. SQLite's max_page_count is set for the current connection, including schema and indexes; existing databases larger than the cap are not truncated. This is a local approximation, not a guarantee of Telegram's quota. The VM timeout covers module evaluation and the synchronous part of the handler only. It measures elapsed time, not CPU time, and does not limit asynchronous continuations or host-side work. It is not a security boundary. Do not run untrusted code.
+
+The [October 9 measurements](https://github.com/DaYzTm/telegram-serverless-limits) are observations from one bot. JS heap, ArrayBuffer and concurrent management API limits are not enforced by this implementation. Node's VM does not provide per-context memory quotas; a separate process/isolate would be needed for meaningful memory enforcement. Local tests do not establish platform compatibility.
