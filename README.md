@@ -122,7 +122,8 @@ Opt in through `tgcloud.json`:
     "enabled": true,
     "cpuTimeoutMs": 3000,
     "sqliteBytes": 524288000,
-    "concurrentApiRequests": 8
+    "concurrentApiRequests": 8,
+    "concurrentInvocations": 8
   }
 }
 ```
@@ -133,7 +134,7 @@ The optional concurrentApiRequests gate rejects excess in-flight Bot API calls w
 `CONCURRENCY_LIMIT` and releases slots on success or failure. It is shared across
 handlers in this CLI process, not across processes. This is a local policy, not
 a reproduction of Telegram's precise scheduling or error response. It does not
-limit arbitrary fetch calls or simultaneous incoming updates.
+limit arbitrary fetch calls. A separate concurrentInvocations gate bounds CLI run() invocations in the same process (default 8); the CLI is not an incoming HTTP server. Excess invocations are rejected, not queued. The two limits are independent emulator settings.
 
 For a bounded local allocation diagnostic, run
 `node scripts/probe-memory.js 16`. This reports Node heap, external and
