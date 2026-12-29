@@ -194,7 +194,7 @@ in `npm test`; they have not been verified against Telegram.
 
 ### Standalone worker services and CPU accounting
 
-With `runtimeLimits.enabled` and `runtimeLimits.standaloneWorker` enabled, the worker exposes the Bot API, SDK fetch, SQLite query builder and raw SQL, KV, cache and task enqueue through host-side RPC. Fetch currently buffers the complete response (up to the host adapter's 30 MiB limit) before returning it; it is not a streaming network bridge. Host-side operations can outlive a terminated worker; this is a development harness, not a security sandbox.
+With `runtimeLimits.enabled` and `runtimeLimits.standaloneWorker` enabled, the worker exposes the Bot API, SDK fetch, SQLite query builder and raw SQL, KV, cache and task enqueue through host-side RPC. Fetch now bridges response chunks on demand; the host adapter retains its 30 MiB response limit. Host-side operations can outlive a terminated worker; this is a development harness, not a security sandbox.
 
 On Linux, `runtimeLimits.cpuTimeoutMs` measures the worker thread's user and system CPU time using procfs, with a 20 ms polling interval and OS clock-tick resolution. This is a sampled CPU budget, not an exact hard limit. It excludes host-side SDK work and worker startup before the baseline. It requires procfs and the `getconf` command; non-Linux platforms explicitly reject CPU accounting. The independent `workerWallTimeoutMs` defaults to 30000 ms in the CLI and also includes I/O and startup. Worker heap limits do not bound total process memory or external ArrayBuffers. Without standaloneWorker, the older VM timeout remains synchronous-only.
 
@@ -247,3 +247,20 @@ consumes one slot, shared within a storage instance. A rejected call throws
 `RATE_LIMITED` with `parameters.retry_after` in whole seconds. Ordinary reads
 and cache operations are unaffected. The limiter is in memory and resets when
 the process restarts.
+
+### KV outage simulation
+
+Set `storageLimits.kvUnavailableRequests` to a positive integer in
+`tgcloud.json` to fail that many initial KV operations with `UNAVAILABLE`.
+The next operation succeeds normally, subject to other limits. The counter
+is shared per storage instance and resets on restart. Cache is unaffected.
+This is deterministic local fault injection, not a model of Telegram outage
+frequency. Rate limiting and outages are disabled by default.
+
+### Worker fetch streaming
+
+In standalone worker mode, response body chunks are requested from the host
+as the handler consumes them. `body.bytes()`, `text()` and `json()` still
+buffer the full body by design. Breaking an async iteration closes the stream;
+remaining streams are closed when the worker exits. The 30 MiB response limit
+still applies. This is a local bridge, not a claim of platform equivalence.
