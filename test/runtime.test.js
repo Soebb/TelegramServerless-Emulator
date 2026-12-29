@@ -51,3 +51,18 @@ test('runtime exposes only the documented platform globals', async () => {
     assert.deepEqual(Array.from(result.forbidden), Array(15).fill('undefined'));
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+
+test('rejects Node built-ins and dynamic import', async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const root = await mkdtemp(join(tmpdir(), 'tgcloud-import-rules-'));
+  try {
+    await mkdir(join(root, 'handlers'));
+    await writeFile(join(root, 'handlers', 'builtin.js'), "import fs from 'node:fs'; export default () => fs;");
+    await assert.rejects(invoke(root, 'handlers/builtin', {}), /Unsupported import: node:fs/);
+    await writeFile(join(root, 'handlers', 'dynamic.js'), "export default async () => import('node:fs');");
+    await assert.rejects(invoke(root, 'handlers/dynamic', {}), /dynamic import callback/i);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
