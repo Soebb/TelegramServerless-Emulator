@@ -65,3 +65,15 @@ test('standalone worker follows the same bare-V8 global rules', async () => {
     assert.deepEqual(Array.from(result.forbidden), Array(15).fill('undefined'));
   } finally { await rm(root, {recursive:true, force:true}); }
 });
+
+
+test('standalone worker rejects Node built-ins and dynamic import', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'isolated-import-rules-'));
+  try {
+    await mkdir(path.join(root, 'handlers'));
+    await writeFile(path.join(root, 'handlers', 'builtin.js'), "import fs from 'node:fs'; export default () => fs;");
+    await assert.rejects(invokeIsolated(root, 'handlers/builtin', {}, {wallTimeoutMs:10000}), /Unsupported import: node:fs/);
+    await writeFile(path.join(root, 'handlers', 'dynamic.js'), "export default async () => import('node:fs');");
+    await assert.rejects(invokeIsolated(root, 'handlers/dynamic', {}, {wallTimeoutMs:10000}), /dynamic import callback/i);
+  } finally { await rm(root, {recursive:true, force:true}); }
+});
