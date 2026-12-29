@@ -1,8 +1,9 @@
 import { fetch } from 'sdk';
+import { parseUrl } from '../../lib/url.js';
 
 const LIMIT=30*1024*1024;
 function mediaUrl(value,base,domains) {
-  const u=new URL(value,base);
+  const u=parseUrl(value,base);
   if(u.protocol!=='https:' || !domains.some(domain=>u.hostname===domain||u.hostname.endsWith('.'+domain)) || u.username || u.password) throw new Error('Unexpected HLS media host: '+u.hostname);
   return u.toString();
 }
