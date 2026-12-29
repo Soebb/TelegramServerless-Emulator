@@ -15,11 +15,20 @@ const s = storage('.tgcloud/emulator.sqlite');
 const api = botApi({ token: process.env.BOT_TOKEN });
 const fetch = createFetch();
 const localConfig=JSON.parse(await fs.readFile('tgcloud.json','utf8').catch(e=>{ if(e.code==='ENOENT') return '{}'; throw e; }));
+const limits = localConfig.runtimeLimits ?? {};
+if (limits.enabled) {
+  const pageSize = Number(s.db.prepare('PRAGMA page_size').get().page_size);
+  const bytes = limits.sqliteBytes ?? 500 * 1024 * 1024;
+  if (!Number.isSafeInteger(bytes) || bytes < pageSize) throw Error('Invalid runtimeLimits.sqliteBytes');
+  s.db.exec('PRAGMA max_page_count=' + Math.floor(bytes / pageSize));
+}
+const cpuTimeoutMs = limits.enabled ? (limits.cpuTimeoutMs ?? 3000) : 0;
+if (limits.enabled && (!Number.isSafeInteger(cpuTimeoutMs) || cpuTimeoutMs < 1)) throw Error('Invalid runtimeLimits.cpuTimeoutMs');
 const tasks = taskQueue(s.db, 'tgcloud', () => Date.now(), '', localConfig.localLimits ?? {});
 const sdk = { KvError, CacheError, withFloodWait, api, fetch, InputFile, FormData, BotApiError, db: query.queryDb(s.db), kv: s.kv, cache: s.cache, tasks, TaskError };
 const modules = { 'sdk/db': Object.fromEntries(Object.entries(query).filter(([k]) => !['queryDb','migrate'].includes(k))), 'sdk/api': { api, BotApiError }, 'sdk/fetch': { fetch, InputFile, FormData }, 'sdk/retry': { withFloodWait }, 'sdk/tasks': { tasks, TaskError } };
 const movieTasks = taskQueue(s.db, 'tgcloud', () => Date.now(), 'movie_search', localConfig.localLimits ?? {});
-const run = (entry, payload, ctx={}) => invoke('tgcloud',entry,payload,{api:entry.startsWith('movie_search/') ? {...sdk,tasks:movieTasks} : sdk,modules,ctx,update:entry.includes('handlers/') ? { [entry.split('/').at(-1)]:payload } : {}});
+const run = (entry, payload, ctx={}) => invoke('tgcloud',entry,payload,{cpuTimeoutMs,api:entry.startsWith('movie_search/') ? {...sdk,tasks:movieTasks} : sdk,modules,ctx,update:entry.includes('handlers/') ? { [entry.split('/').at(-1)]:payload } : {}});
 try {
   if (name === 'migrate' || name === 'migrate:movie') {
     const schema = await invoke('tgcloud',name === 'migrate:movie' ? 'movie_search/schema' : 'schema',{}, {api:sdk,modules});
