@@ -59,7 +59,7 @@ try {
       const out=new Uint8Array(size);let offset=0;
       for(const part of parts){out.set(part,offset);offset+=part.length;} return out;
     }};
-    const text=async()=>new TextDecoder().decode(take());
+    const text=async()=>new TextDecoder().decode(await body.bytes());
     return {...r,headers:new Headers(r.headers),body,text,json:async()=>JSON.parse(await text())};
   };
   fetch.body={json:v=>({kind:'json',data:JSON.stringify(v),type:'application/json'}),form:v=>({kind:'form',data:new URLSearchParams(v).toString(),type:'application/x-www-form-urlencoded'}),text:v=>({kind:'text',data:String(v),type:'text/plain'})};
