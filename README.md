@@ -264,3 +264,58 @@ The automated WebAssembly/SDK test exercises both modes with a minimal module an
 ### Flood wait and timerless execution
 
 The emulator does not provide an `sdk/retry` module or a `withFloodWait` SDK export. These are not documented Telegram SDK APIs. For durable retries, persist the operation and schedule a task using `sdk/tasks` with the appropriate delay. The new task is a separate execution; it cannot resume the original JavaScript stack. Make delivery idempotent and avoid blindly retrying operations with side effects. A bot may implement its own helper in a relative project module, but must not assume timer globals are available.
+
+
+#### Optional project-local retry helper
+
+If you want a convenience wrapper, create `tgcloud/lib/retry.js` in your bot
+project. This is your own library, **not** an SDK export. For example:
+
+```js
+export async function withFloodWait(operation, {
+  maxRetries = 3, maxWaitSeconds = 60, sleep
+} = {}) {
+  if (!Number.isInteger(maxRetries) || maxRetries < 0 ||
+      !Number.isFinite(maxWaitSeconds) || maxWaitSeconds < 0) {
+    throw new RangeError('Invalid retry limits');
+  }
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      const seconds = error?.parameters?.retry_after;
+      const code = error?.error_code ?? error?.code;
+      if (code !== 429 || !Number.isFinite(seconds) || seconds < 0 ||
+          seconds > maxWaitSeconds || attempt >= maxRetries) throw error;
+      const wait = sleep ?? (typeof setTimeout === 'function'
+        ? ms => new Promise(resolve => setTimeout(resolve, ms))
+        : undefined);
+      if (typeof wait !== 'function') throw error;
+      await wait(seconds * 1000);
+    }
+  }
+}
+```
+
+From `tgcloud/handlers/message.js`, for example:
+
+```js
+import { withFloodWait } from '../lib/retry.js';
+
+export default async function (ctx) {
+  await withFloodWait(() => ctx.api.sendMessage({
+    chat_id: ctx.message.chat.id,
+    text: 'Hello!'
+  }));
+}
+```
+
+Check the actual error shape and handler context in your runtime before using
+this example. `maxRetries` counts retries after the first attempt; the wait
+limit is per retry, not a total time budget. An optional injected `sleep(ms)`
+must return a promise that resolves after the delay. If no timer or sleep
+function exists, the original error is rethrown; do not busy-wait. A local
+timer is not guaranteed on Telegram and waiting may exceed an execution limit.
+For timerless or long waits, persist the job and enqueue a delayed task instead.
+Only retry operations when duplicate side effects are acceptable or prevented
+with idempotency; this helper does not guarantee exactly-once delivery.
