@@ -33,3 +33,28 @@ for (const mode of ['normal', 'worker']) {
     } finally { await rm(root, {recursive:true,force:true}); }
   });
 }
+
+test('serverless retry without a timer propagates 429', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const vm = await import('node:vm');
+  const source = await readFile(new URL('../src/retry.js', import.meta.url), 'utf8');
+  const context = vm.createContext({});
+  const mod = new vm.SourceTextModule(source, { context });
+  await mod.link(() => { throw Error('unexpected import'); });
+  await mod.evaluate();
+  let attempts = 0;
+  const error = { code: 429, parameters: { retry_after: 1 } };
+  await assert.rejects(mod.namespace.withFloodWait(async () => { attempts++; throw error; }), e => e === error);
+  assert.equal(attempts, 1);
+});
+
+test('retry respects maximum wait and retry count', async () => {
+  const { withFloodWait } = await import('../src/retry.js');
+  const error = { code: 429, parameters: { retry_after: 2 } };
+  let attempts = 0, waits = 0;
+  await assert.rejects(withFloodWait(async () => { attempts++; throw error; }, {
+    maxWaitSeconds: 1, sleep: async () => { waits++; }
+  }), e => e === error);
+  assert.equal(attempts, 1);
+  assert.equal(waits, 0);
+});
