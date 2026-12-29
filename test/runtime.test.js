@@ -66,3 +66,33 @@ test('rejects Node built-ins and dynamic import', async () => {
     await assert.rejects(invoke(root, 'handlers/dynamic', {}), /dynamic import callback/i);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+
+test('Web Crypto subtle, getRandomValues and randomUUID work in the VM runtime', async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const root = await mkdtemp(join(tmpdir(), 'tgcloud-webcrypto-'));
+  try {
+    await mkdir(join(root, 'handlers'));
+    await writeFile(join(root, 'handlers', 'crypto.js'), `
+      export default async () => {
+        const input = new TextEncoder().encode('abc');
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', input));
+        const random = new Uint8Array(16);
+        const returned = crypto.getRandomValues(random);
+        return {
+          digest: Array.from(digest, n => n.toString(16).padStart(2, '0')).join(''),
+          sameArray: returned === random,
+          randomLength: random.length,
+          uuid: crypto.randomUUID()
+        };
+      };
+    `);
+    const result = await invoke(root, 'handlers/crypto', {});
+    assert.equal(result.digest, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    assert.equal(result.sameArray, true);
+    assert.equal(result.randomLength, 16);
+    assert.match(result.uuid, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
