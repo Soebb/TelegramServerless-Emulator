@@ -83,30 +83,3 @@ export function invokeIsolated(root, name, payload, {
     });
   });
 }
-)) {
-            const [service, method] = message.method.slice(1).split('.');
-            const allowed = {db:['all','get','values','run'],kv:['get','getMany','set','add','replace','delete','compareAndSwap','incr','decr','list','entries'],cache:['get','getMany','set','add','replace','delete','compareAndSwap','incr','decr'],tasks:['enqueue']};
-            if (!allowed[service]?.includes(method) || !sdk[service]?.[method]) throw Error('Unsupported SDK method');
-            const value = await sdk[service][method](...unpack(message.args));
-            if (!settled) worker.postMessage({kind:'reply',id:message.id,ok:true,value:pack(value)});
-            return;
-          }
-          if (!api || typeof message.method !== 'string' || ['then','constructor','__proto__','prototype'].includes(message.method)) throw Error('Unsupported API method');
-          const fn = api[message.method];
-          if (typeof fn !== 'function') throw Error('Unsupported API method');
-          const value = await fn(...unpack(message.args));
-          if (!settled) worker.postMessage({kind:'reply',id:message.id,ok:true,value:pack(value)});
-        } catch(e) {
-          if (!settled) worker.postMessage({kind:'reply',id:message.id,ok:false,error:errorData(e)});
-        }
-      } else if (message.kind === 'result') {
-        if (message.ok) finish(null,unpack(message.result));
-        else finish(restoreError(message.error));
-      }
-    });
-    worker.once('error', error => finish(error));
-    worker.once('exit', code => {
-      if (!settled) finish(new Error('Isolated worker exited before result: ' + code));
-    });
-  });
-}
