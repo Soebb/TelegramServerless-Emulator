@@ -4,7 +4,6 @@ import { invokeIsolated } from './isolated-runtime.js';
 import { concurrencyGate, limitApi } from './capacity.js';
 import { storage } from './storage.js';
 import * as query from './query.js';
-import { withFloodWait } from './retry.js';
 import { createFetch, InputFile, FormData } from './http.js';
 import { botApi, BotApiError } from './bot-api.js';
 import { taskQueue, TaskError } from './tasks.js';
@@ -32,8 +31,8 @@ if (limits.enabled && (!Number.isSafeInteger(cpuTimeoutMs) || cpuTimeoutMs < 1))
 const api = limits.enabled ? limitApi(rawApi, concurrencyGate(limits.concurrentApiRequests ?? 8)) : rawApi;
 const invocationGate = limits.enabled ? concurrencyGate(limits.concurrentInvocations ?? 8) : null;
 const tasks = taskQueue(s.db, 'tgcloud', () => Date.now(), '', localConfig.localLimits ?? {});
-const sdk = { EndpointError, KvError, CacheError, withFloodWait, api, fetch, InputFile, FormData, BotApiError, db: query.queryDb(s.db), kv: s.kv, cache: s.cache, tasks, TaskError };
-const modules = { 'sdk/db': Object.fromEntries(Object.entries(query).filter(([k]) => !['queryDb','migrate'].includes(k))), 'sdk/api': { api, BotApiError }, 'sdk/fetch': { fetch, InputFile, FormData }, 'sdk/retry': { withFloodWait }, 'sdk/tasks': { tasks, TaskError } };
+const sdk = { EndpointError, KvError, CacheError, api, fetch, InputFile, FormData, BotApiError, db: query.queryDb(s.db), kv: s.kv, cache: s.cache, tasks, TaskError };
+const modules = { 'sdk/db': Object.fromEntries(Object.entries(query).filter(([k]) => !['queryDb','migrate'].includes(k))), 'sdk/api': { api, BotApiError }, 'sdk/fetch': { fetch, InputFile, FormData }, 'sdk/tasks': { tasks, TaskError } };
 const movieTasks = taskQueue(s.db, 'tgcloud', () => Date.now(), 'movie_search', localConfig.localLimits ?? {});
 const run = (entry, payload, ctx={}) => {
   const execute = () => limits.enabled && limits.standaloneWorker === true
