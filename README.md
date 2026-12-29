@@ -215,3 +215,24 @@ sampling, transient peaks can be missed, and allocations can exhaust the host
 before a report. It does not account for host-side SDK allocations or total
 process memory. The existing `workerHeapMb` limits V8 old generation separately;
 neither setting is a security boundary or an exact Telegram quota.
+
+### Optional local KV and cache capacity
+
+Set separate emulator quotas in `tgcloud.json`:
+
+```json
+{"storageLimits":{"kvBytes":1048576,"cacheBytes":1048576}}
+```
+
+These are local test settings, not published Telegram quotas. Omit a setting
+for unlimited capacity. The emulator counts UTF-8 bytes of keys and serialized
+values, not SQLite file overhead. Expired entries do not count. A full KV store
+rejects new space with `LIMIT_EXCEEDED` (limit: `storage`); existing values can
+still be overwritten if the resulting store fits, and keys can be deleted.
+Cache evicts least-recently-used entries to make room; reads and writes count
+as use. An individual entry larger than the quota is rejected. Eviction order
+is local and approximate, not a guarantee of Telegram's implementation.
+
+The official docs describe rate limiting for KV listings and consistent reads
+but do not publish exact thresholds. This emulator currently provides immediate
+consistent reads and does not enforce those rate limits or simulate outages.
