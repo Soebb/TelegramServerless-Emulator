@@ -27,3 +27,27 @@ test('network is available through sdk, not global fetch', async () => {
     assert.deepEqual(Array.from(result), ['undefined', 'function']);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+
+test('runtime exposes only the documented platform globals', async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const root = await mkdtemp(join(tmpdir(), 'tgcloud-globals-'));
+  try {
+    await mkdir(join(root, 'handlers'));
+    await writeFile(join(root, 'handlers', 'probe.js'), `
+      export default () => ({
+        allowed: ['console','TextEncoder','TextDecoder','crypto','WebAssembly','Intl','Uint8Array']
+          .map(k => typeof globalThis[k]),
+        forbidden: ['fetch','setTimeout','setInterval','queueMicrotask','structuredClone',
+          'URL','URLSearchParams','atob','btoa','AbortController','Blob','Headers',
+          'ReadableStream','process','Buffer']
+          .map(k => typeof globalThis[k])
+      });
+    `);
+    const result = await invoke(root, 'handlers/probe', {});
+    assert.deepEqual(Array.from(result.allowed), ['object','function','function','object','object','object','function']);
+    assert.deepEqual(Array.from(result.forbidden), Array(15).fill('undefined'));
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
