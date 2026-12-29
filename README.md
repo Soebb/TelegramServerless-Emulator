@@ -121,11 +121,24 @@ Opt in through `tgcloud.json`:
   "runtimeLimits": {
     "enabled": true,
     "cpuTimeoutMs": 3000,
-    "sqliteBytes": 524288000
+    "sqliteBytes": 524288000,
+    "concurrentApiRequests": 8
   }
 }
 ```
 
 Defaults when enabled: 3000 ms and 500 MiB. SQLite's max_page_count is set for the current connection, including schema and indexes; existing databases larger than the cap are not truncated. This is a local approximation, not a guarantee of Telegram's quota. The VM timeout covers module evaluation and the synchronous part of the handler only. It measures elapsed time, not CPU time, and does not limit asynchronous continuations or host-side work. It is not a security boundary. Do not run untrusted code.
 
-The [October 9 measurements](https://github.com/DaYzTm/telegram-serverless-limits) are observations from one bot. JS heap, ArrayBuffer and concurrent management API limits are not enforced by this implementation. Node's VM does not provide per-context memory quotas; a separate process/isolate would be needed for meaningful memory enforcement. Local tests do not establish platform compatibility.
+The optional concurrentApiRequests gate rejects excess in-flight Bot API calls with
+`CONCURRENCY_LIMIT` and releases slots on success or failure. It is shared across
+handlers in this CLI process, not across processes. This is a local policy, not
+a reproduction of Telegram's precise scheduling or error response. It does not
+limit arbitrary fetch calls or simultaneous incoming updates.
+
+For a bounded local allocation diagnostic, run
+`node scripts/probe-memory.js 16`. This reports Node heap, external and
+ArrayBuffer memory before and after touching an allocation (1–256 MiB).
+It does not measure Telegram's limits. ArrayBuffer memory is not equivalent to
+the JavaScript heap, and a VM context cannot enforce a heap quota.
+
+The [October 9 measurements](https://github.com/DaYzTm/telegram-serverless-limits) are observations from one bot. JS heap and ArrayBuffer limits are not enforced by this implementation. The API concurrency gate is an approximation, not a platform measurement. Node's VM does not provide per-context memory quotas; a separate process/isolate would be needed for meaningful memory enforcement. Local tests do not establish platform compatibility.
