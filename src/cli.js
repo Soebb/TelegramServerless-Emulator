@@ -16,10 +16,10 @@ import { EndpointError } from './sdk-errors.js';
 import { createInterface } from 'node:readline/promises';
 const [name = 'handlers/message', json = '{}'] = process.argv.slice(2);
 await fs.mkdir('.tgcloud', { recursive: true });
-const s = storage('.tgcloud/emulator.sqlite');
+const localConfig=JSON.parse(await fs.readFile('tgcloud.json','utf8').catch(e=>{ if(e.code==='ENOENT') return '{}'; throw e; }));
+const s = storage('.tgcloud/emulator.sqlite', () => Date.now(), localConfig.storageLimits ?? {});
 const rawApi = botApi({ token: process.env.BOT_TOKEN });
 const fetch = createFetch();
-const localConfig=JSON.parse(await fs.readFile('tgcloud.json','utf8').catch(e=>{ if(e.code==='ENOENT') return '{}'; throw e; }));
 const limits = localConfig.runtimeLimits ?? {};
 if (limits.enabled) {
   const pageSize = Number(s.db.prepare('PRAGMA page_size').get().page_size);
