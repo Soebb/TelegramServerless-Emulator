@@ -261,3 +261,9 @@ as the handler consumes them. `body.bytes()`, `text()` and `json()` still
 buffer the full body by design. Breaking an async iteration closes the stream;
 remaining streams are closed when the worker exits. The 30 MiB response limit
 still applies. This is a local bridge, not a claim of platform equivalence.
+
+### WebAssembly and worker SDK compatibility
+
+Both the normal VM and standalone worker expose the host Node.js WebAssembly implementation. This permits loading and instantiating WASM modules (including audio converters); actual Telegram runtime support and limits may differ. The worker also exports `withFloodWait` from `sdk/retry` and `BotApiError` from `sdk/api`, matching the normal runtime. The retry helper is an emulator extension, not an official Telegram SDK API. Worker CPU and memory accounting has the limitations described above, particularly for WASM memory.
+
+The automated WebAssembly/SDK test exercises both modes with a minimal module and a simulated 429 retry; it is not an end-to-end test of a particular bot or audio converter.
