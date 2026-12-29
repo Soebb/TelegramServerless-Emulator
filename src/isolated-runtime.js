@@ -19,7 +19,7 @@ export function invokeIsolated(root, name, payload, {
       workerData: { root: path.resolve(root), name, payload, update, ctx, bridgeApi: !!api || !!sdk.fetch, trackCpu: !!cpuTimeoutMs },
       resourceLimits: { maxOldGenerationSizeMb: heapMb }
     });
-    let settled = false, cpuTimer;
+    let settled = false, cpuTimer, cpuSource;
     const finish = (error, value) => {
       if (settled) return;
       settled = true;
@@ -36,6 +36,7 @@ export function invokeIsolated(root, name, payload, {
     worker.on('message', async message => {
       if (settled) return;
       if (message.kind === 'cpu') {
+        cpuSource=message;
         cpuTimer=setInterval(()=>{
           try {
             const elapsed=(cpuTicks(message.file)-message.baseline)*1000/ticksPerSecond;
@@ -73,6 +74,13 @@ export function invokeIsolated(root, name, payload, {
           if (!settled) worker.postMessage({kind:'reply',id:message.id,ok:false,error:errorData(e)});
         }
       } else if (message.kind === 'result') {
+        if (cpuSource) {
+          try {
+            if ((cpuTicks(cpuSource.file)-cpuSource.baseline)*1000/ticksPerSecond >= cpuTimeoutMs) {
+              const e=Error('Worker CPU budget exceeded'); e.code='CPU_TIMEOUT'; finish(e); return;
+            }
+          } catch(e) { finish(e); return; }
+        }
         if (message.ok) finish(null,unpack(message.result));
         else finish(restoreError(message.error));
       }
