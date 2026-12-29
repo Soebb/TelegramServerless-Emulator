@@ -261,61 +261,26 @@ Both the normal VM and standalone worker expose the host Node.js WebAssembly imp
 
 The automated WebAssembly/SDK test exercises both modes with a minimal module and checks SDK imports; it is not an end-to-end test of a particular bot or audio converter.
 
-### Flood wait and timerless execution
+### Flood wait and durable retries
 
-The emulator does not provide an `sdk/retry` module or a `withFloodWait` SDK export. These are not documented Telegram SDK APIs. For durable retries, persist the operation and schedule a task using `sdk/tasks` with the appropriate delay. The new task is a separate execution; it cannot resume the original JavaScript stack. Make delivery idempotent and avoid blindly retrying operations with side effects. A bot may implement its own helper in a relative project module, but must not assume timer globals are available.
+The emulator does not provide `sdk/retry` or `withFloodWait` as SDK exports. For Telegram Serverless, prefer a project-local durable outbox over waiting on `setTimeout`: a delayed task runs in a new invocation and cannot resume the current JavaScript stack. This is an application pattern, not an automatic emulator feature.
 
+The [SentinelBotsLabs example](https://github.com/SentinelBotsLabs/telegram-serverless-bot) implements this pattern in [sender.js](https://github.com/SentinelBotsLabs/telegram-serverless-bot/blob/main/tgcloud/lib/outbound/sender.js), [outbox.js](https://github.com/SentinelBotsLabs/telegram-serverless-bot/blob/main/tgcloud/lib/outbound/outbox.js), and [drainOutbox.js](https://github.com/SentinelBotsLabs/telegram-serverless-bot/blob/main/tgcloud/tasks/drainOutbox.js).
 
-#### Optional project-local retry helper
+1. On a Bot API 429, read `error.parameters.retry_after` (the example checks `error.code`).
+2. Persist the method, serializable parameters, due time, attempt count and status in SQLite. Use a unique deduplication key when appropriate.
+3. Wake a task with `tasks.enqueue('drainOutbox', {}, { delay: seconds })`. Telegram documents a maximum delay of 24 hours; for longer waits keep the due time in SQLite and use a schedule.
+4. The task selects due rows, claims each atomically, sends it, and marks it sent. On another 429, update the due time and enqueue again; bound attempts and handle permanent errors separately.
+5. Configure a cron schedule in `tgcloud.jsonc` as a safety net if enqueue fails or a worker stops. The example runs every minute. Keep rows until their outcome is recorded.
 
-If you want a convenience wrapper, create `tgcloud/lib/retry.js` in your bot
-project. This is your own library, **not** an SDK export. For example:
+For example, the schedule declaration is:
 
-```js
-export async function withFloodWait(operation, {
-  maxRetries = 3, maxWaitSeconds = 60, sleep
-} = {}) {
-  if (!Number.isInteger(maxRetries) || maxRetries < 0 ||
-      !Number.isFinite(maxWaitSeconds) || maxWaitSeconds < 0) {
-    throw new RangeError('Invalid retry limits');
-  }
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await operation();
-    } catch (error) {
-      const seconds = error?.parameters?.retry_after;
-      const code = error?.error_code ?? error?.code;
-      if (code !== 429 || !Number.isFinite(seconds) || seconds < 0 ||
-          seconds > maxWaitSeconds || attempt >= maxRetries) throw error;
-      const wait = sleep ?? (typeof setTimeout === 'function'
-        ? ms => new Promise(resolve => setTimeout(resolve, ms))
-        : undefined);
-      if (typeof wait !== 'function') throw error;
-      await wait(seconds * 1000);
-    }
+```jsonc
+{
+  "schedules": {
+    "drain-outbox": { "task": "drainOutbox", "cron": "* * * * *" }
   }
 }
 ```
 
-From `tgcloud/handlers/message.js`, for example:
-
-```js
-import { withFloodWait } from '../lib/retry.js';
-
-export default async function (ctx) {
-  await withFloodWait(() => ctx.api.sendMessage({
-    chat_id: ctx.message.chat.id,
-    text: 'Hello!'
-  }));
-}
-```
-
-Check the actual error shape and handler context in your runtime before using
-this example. `maxRetries` counts retries after the first attempt; the wait
-limit is per retry, not a total time budget. An optional injected `sleep(ms)`
-must return a promise that resolves after the delay. If no timer or sleep
-function exists, the original error is rethrown; do not busy-wait. A local
-timer is not guaranteed on Telegram and waiting may exceed an execution limit.
-For timerless or long waits, persist the job and enqueue a delayed task instead.
-Only retry operations when duplicate side effects are acceptable or prevented
-with idempotency; this helper does not guarantee exactly-once delivery.
+See the linked source for the full schema, rate gate, task and recovery logic. The task name must match the deployed task. Enqueue can fail (including when the per-invocation limit is reached), so persist first and retain the cron fallback. A crash after Telegram accepts a send but before the database records success can still produce duplicates; this is not exactly-once delivery. Do not blindly retry non-idempotent operations or defer time-critical acknowledgments. No existing bot is modified by this documentation example.
