@@ -47,3 +47,12 @@ test('worker CPU budget stops busy loop on Linux',{skip:process.platform!=='linu
   await assert.rejects(invokeIsolated(root,'handlers/test',{}, {cpuTimeoutMs:100,wallTimeoutMs:10000}),{code:'CPU_TIMEOUT'});
  } finally {await rm(root,{recursive:true,force:true});}
 });
+
+test('worker external memory budget rejects a completed allocation',async()=>{
+ const root=await mkdtemp(path.join(os.tmpdir(),'worker-external-'));
+ try {
+  await mkdir(path.join(root,'handlers'));
+  await writeFile(path.join(root,'handlers','test.js'),"export default () => { const b=new Uint8Array(32*1024*1024); b.fill(1); return b.length; };");
+  await assert.rejects(invokeIsolated(root,'handlers/test',{}, {externalBytes:16*1024*1024,wallTimeoutMs:10000}),{code:'EXTERNAL_MEMORY_LIMIT'});
+ } finally {await rm(root,{recursive:true,force:true});}
+});
