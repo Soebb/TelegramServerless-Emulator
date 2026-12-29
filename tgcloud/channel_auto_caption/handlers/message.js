@@ -1,11 +1,12 @@
 import { api } from 'sdk';
 import { get, set, channelId } from '../lib/settings.js';
+import { parseUrl } from '../../lib/url.js';
 const usage = 'Use /set_cap @MyChannel Caption, /set_btn @MyChannel Button name | https://example.com, /rmv_cap @MyChannel or /rmv_btn @MyChannel.';
 function button(value) {
   const pos=value.indexOf(' | ');
   if(pos<1) return null;
   const text=value.slice(0,pos).trim(), url=value.slice(pos+3).trim();
-  try { const u=new URL(url); if(!text || !['https:','http:','tg:'].includes(u.protocol)) return null; } catch { return null; }
+  if(!text || !/^(?:https?:\/\/|tg:)[^\s]+$/i.test(url)) return null;
   return {inline_keyboard:[[{text,url}]]};
 }
 export default async function(message) {
