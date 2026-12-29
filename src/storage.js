@@ -8,7 +8,16 @@ export function storage(filename = ':memory:', clock = () => Date.now(), limits 
   db.exec('PRAGMA foreign_keys=OFF; CREATE TABLE IF NOT EXISTS _emu_kv (space TEXT, key TEXT, value TEXT NOT NULL, expires INTEGER, PRIMARY KEY(space,key)); CREATE TABLE IF NOT EXISTS _emu_tasks (id INTEGER PRIMARY KEY, name TEXT, input TEXT, enqueued INTEGER, due INTEGER, status TEXT DEFAULT \'pending\', error TEXT)');
   // Optional local quotas; values are emulator policy, not Telegram limits.
   for (const [k,v] of Object.entries(limits)) {
-    if (!['kvBytes','cacheBytes'].includes(k) || !Number.isSafeInteger(v) || v < 1) throw new RangeError('Invalid storage limit: '+k);
+    if (!['kvBytes','cacheBytes','kvRateCount','kvRateWindowMs'].includes(k) || !Number.isSafeInteger(v) || v < 1) throw new RangeError('Invalid storage limit: '+k);
+  }
+  if ((limits.kvRateCount === undefined) !== (limits.kvRateWindowMs === undefined)) throw new RangeError('Set both kvRateCount and kvRateWindowMs');
+  const rateTimes = [];
+  function checkRate() {
+    if (limits.kvRateCount === undefined) return;
+    const now=clock(), window=limits.kvRateWindowMs;
+    while (rateTimes.length && rateTimes[0] <= now-window) rateTimes.shift();
+    if (rateTimes.length >= limits.kvRateCount) throw new KvError('RATE_LIMITED','KV rate limit exceeded',{retry_after:Math.max(1,Math.ceil((rateTimes[0]+window-now)/1000))});
+    rateTimes.push(now);
   }
   db.exec('CREATE TABLE IF NOT EXISTS _emu_cache_access (key TEXT PRIMARY KEY, seq INTEGER NOT NULL)');
   const touch = k => db.prepare('INSERT OR REPLACE INTO _emu_cache_access VALUES (?,(SELECT COALESCE(MAX(seq),0)+1 FROM _emu_cache_access))').run(k);
@@ -61,8 +70,8 @@ export function storage(filename = ':memory:', clock = () => Date.now(), limits 
       catch(e) { db.exec('ROLLBACK'); throw e; }
     }
     const result = {
-      async get(k, opts) { return read(k,opts); },
-      async getMany(keys, opts) { if (!Array.isArray(keys) || keys.length > 100) throw error('LIMIT_EXCEEDED','Too many keys',{limit:'keys'}); return keys.map(k=>read(k,opts)); },
+      async get(k, opts) { if (space==='kv' && opts?.consistent) checkRate(); return read(k,opts); },
+      async getMany(keys, opts) { if (!Array.isArray(keys) || keys.length > 100) throw error('LIMIT_EXCEEDED','Too many keys',{limit:'keys'}); if (space==='kv' && opts?.consistent) checkRate(); return keys.map(k=>read(k,opts)); },
       async set(k,v,opts) { write(k,v,opts); },
       async add(k,v,opts) { return atomic(()=>{ if (read(k) !== null) return false; write(k,v,opts); return true; }); },
       async replace(k,v,opts) { return atomic(()=>{ if (read(k) === null) return false; write(k,v,opts); return true; }); },
@@ -97,6 +106,7 @@ export function storage(filename = ':memory:', clock = () => Date.now(), limits 
         if (typeof prefix!=='string' || (prefix && !/^[A-Za-z0-9_.:/-]{1,128}$/.test(prefix))) throw error('INVALID_REQUEST','Invalid prefix');
         if (!Number.isInteger(limit) || limit<1 || limit>(entries?100:1000)) throw error('LIMIT_EXCEEDED','Invalid page limit');
         if (cursor!==null && (typeof cursor!=='string' || !cursor.startsWith('v1:'))) throw error('INVALID_REQUEST','Invalid cursor');
+        checkRate();
         const after=cursor===null ? '' : cursor.slice(3);
         const rows=db.prepare('SELECT key,value FROM _emu_kv WHERE space=? AND (expires IS NULL OR expires>?) AND substr(key,1,?)=? AND key>? ORDER BY key COLLATE BINARY LIMIT ?').all(space,clock(),prefix.length,prefix,after,limit+1);
         const more=rows.length>limit; if(more) rows.pop();
