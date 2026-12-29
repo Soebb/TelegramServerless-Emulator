@@ -197,3 +197,21 @@ in `npm test`; they have not been verified against Telegram.
 With `runtimeLimits.enabled` and `runtimeLimits.standaloneWorker` enabled, the worker exposes the Bot API, SDK fetch, SQLite query builder and raw SQL, KV, cache and task enqueue through host-side RPC. Fetch currently buffers the complete response (up to the host adapter's 30 MiB limit) before returning it; it is not a streaming network bridge. Host-side operations can outlive a terminated worker; this is a development harness, not a security sandbox.
 
 On Linux, `runtimeLimits.cpuTimeoutMs` measures the worker thread's user and system CPU time using procfs, with a 20 ms polling interval and OS clock-tick resolution. This is a sampled CPU budget, not an exact hard limit. It excludes host-side SDK work and worker startup before the baseline. It requires procfs and the `getconf` command; non-Linux platforms explicitly reject CPU accounting. The independent `workerWallTimeoutMs` defaults to 30000 ms in the CLI and also includes I/O and startup. Worker heap limits do not bound total process memory or external ArrayBuffers. Without standaloneWorker, the older VM timeout remains synchronous-only.
+
+### Optional worker external-memory sampling
+
+With `runtimeLimits.enabled` and `standaloneWorker` enabled, set
+`workerExternalBytes` to a positive byte count to reject a worker when its
+reported Node `process.memoryUsage().external` exceeds that value. Zero (the
+default) disables the check. For example, 67108864 is a local 64 MiB budget,
+not a verified Telegram limit. External memory includes ArrayBuffer allocations
+and Node's own external allocations; it is not the worker's total RSS.
+
+The worker reports at startup, approximately every 20 ms while its event loop
+can run, and before returning a result. The host rejects with
+`EXTERNAL_MEMORY_LIMIT` and terminates the worker when a report exceeds the
+budget. This is cooperative, not a hard memory cap: synchronous code can block
+sampling, transient peaks can be missed, and allocations can exhaust the host
+before a report. It does not account for host-side SDK allocations or total
+process memory. The existing `workerHeapMb` limits V8 old generation separately;
+neither setting is a security boundary or an exact Telegram quota.
