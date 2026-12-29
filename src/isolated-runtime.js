@@ -6,17 +6,18 @@ import { pack, unpack, errorData, restoreError } from './worker-wire.js';
 
 // Experimental: only Bot API calls are bridged. Other host SDK services are not.
 export function invokeIsolated(root, name, payload, {
-  update = {}, ctx = {}, heapMb = 128, wallTimeoutMs = 3000, api = null, sdk = {}, cpuTimeoutMs = 0
+  update = {}, ctx = {}, heapMb = 128, wallTimeoutMs = 3000, api = null, sdk = {}, cpuTimeoutMs = 0, externalBytes = 0
 } = {}) {
   for (const [key, value] of Object.entries({ heapMb, wallTimeoutMs })) {
     if (!Number.isSafeInteger(value) || value < 1) throw new RangeError('Invalid ' + key);
   }
+  if (!Number.isSafeInteger(externalBytes) || externalBytes < 0) throw new RangeError('Invalid externalBytes');
   if (!Number.isSafeInteger(cpuTimeoutMs) || cpuTimeoutMs < 0) throw new RangeError('Invalid cpuTimeoutMs');
   if (cpuTimeoutMs && process.platform !== 'linux') throw Error('CPU accounting requires Linux procfs');
   const ticksPerSecond = cpuTimeoutMs ? Number(execFileSync('getconf',['CLK_TCK'],{encoding:'utf8'}).trim()) : 0;
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./isolated-entry.js', import.meta.url), {
-      workerData: { root: path.resolve(root), name, payload, update, ctx, bridgeApi: !!api || !!sdk.fetch, trackCpu: !!cpuTimeoutMs },
+      workerData: { root: path.resolve(root), name, payload, update, ctx, bridgeApi: !!api || !!sdk.fetch, trackCpu: !!cpuTimeoutMs, externalBytes },
       resourceLimits: { maxOldGenerationSizeMb: heapMb }
     });
     let settled = false, cpuTimer, cpuSource;
@@ -35,6 +36,12 @@ export function invokeIsolated(root, name, payload, {
     }, wallTimeoutMs);
     worker.on('message', async message => {
       if (settled) return;
+      if (message.kind === 'memory') {
+        if (externalBytes && message.external > externalBytes) {
+          const e=Error('Worker external memory budget exceeded'); e.code='EXTERNAL_MEMORY_LIMIT'; finish(e);
+        }
+        return;
+      }
       if (message.kind === 'cpu') {
         cpuSource=message;
         cpuTimer=setInterval(()=>{
