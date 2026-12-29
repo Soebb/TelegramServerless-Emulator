@@ -44,3 +44,24 @@ test('isolated worker calls host Bot API and propagates errors', async () => {
     assert.deepEqual(await invokeIsolated(root, 'handlers/test', {}, {api, wallTimeoutMs: 10000}), [42,429]);
   } finally { await rm(root, {recursive:true, force:true}); }
 });
+
+
+test('standalone worker follows the same bare-V8 global rules', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'isolated-globals-'));
+  try {
+    await mkdir(path.join(root, 'handlers'));
+    await writeFile(path.join(root, 'handlers', 'probe.js'), `
+      export default () => ({
+        allowed: ['console','TextEncoder','TextDecoder','crypto','WebAssembly','Intl','Uint8Array']
+          .map(k => typeof globalThis[k]),
+        forbidden: ['fetch','setTimeout','setInterval','queueMicrotask','structuredClone',
+          'URL','URLSearchParams','atob','btoa','AbortController','Blob','Headers',
+          'ReadableStream','process','Buffer']
+          .map(k => typeof globalThis[k])
+      });
+    `);
+    const result = await invokeIsolated(root, 'handlers/probe', {}, {wallTimeoutMs:10000});
+    assert.deepEqual(Array.from(result.allowed), ['object','function','function','object','object','object','function']);
+    assert.deepEqual(Array.from(result.forbidden), Array(15).fill('undefined'));
+  } finally { await rm(root, {recursive:true, force:true}); }
+});
