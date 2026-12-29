@@ -234,5 +234,16 @@ as use. An individual entry larger than the quota is rejected. Eviction order
 is local and approximate, not a guarantee of Telegram's implementation.
 
 The official docs describe rate limiting for KV listings and consistent reads
-but do not publish exact thresholds. This emulator currently provides immediate
-consistent reads and does not enforce those rate limits or simulate outages.
+but do not publish exact thresholds. Configure a shared sliding window for
+consistent reads and listings with both `kvRateCount` and `kvRateWindowMs`:
+
+```json
+{"storageLimits":{"kvRateCount":10,"kvRateWindowMs":1000}}
+```
+
+These example values are local policy, not measured Telegram limits. Omit both
+to disable rate limiting. Each consistent get/getMany or list/entries call
+consumes one slot, shared within a storage instance. A rejected call throws
+`RATE_LIMITED` with `parameters.retry_after` in whole seconds. Ordinary reads
+and cache operations are unaffected. The limiter is in memory and resets when
+the process restarts.
