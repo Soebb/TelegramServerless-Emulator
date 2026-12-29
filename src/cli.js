@@ -29,11 +29,15 @@ if (limits.enabled) {
 const cpuTimeoutMs = limits.enabled ? (limits.cpuTimeoutMs ?? 3000) : 0;
 if (limits.enabled && (!Number.isSafeInteger(cpuTimeoutMs) || cpuTimeoutMs < 1)) throw Error('Invalid runtimeLimits.cpuTimeoutMs');
 const api = limits.enabled ? limitApi(rawApi, concurrencyGate(limits.concurrentApiRequests ?? 8)) : rawApi;
+const invocationGate = limits.enabled ? concurrencyGate(limits.concurrentInvocations ?? 8) : null;
 const tasks = taskQueue(s.db, 'tgcloud', () => Date.now(), '', localConfig.localLimits ?? {});
 const sdk = { EndpointError, KvError, CacheError, withFloodWait, api, fetch, InputFile, FormData, BotApiError, db: query.queryDb(s.db), kv: s.kv, cache: s.cache, tasks, TaskError };
 const modules = { 'sdk/db': Object.fromEntries(Object.entries(query).filter(([k]) => !['queryDb','migrate'].includes(k))), 'sdk/api': { api, BotApiError }, 'sdk/fetch': { fetch, InputFile, FormData }, 'sdk/retry': { withFloodWait }, 'sdk/tasks': { tasks, TaskError } };
 const movieTasks = taskQueue(s.db, 'tgcloud', () => Date.now(), 'movie_search', localConfig.localLimits ?? {});
-const run = (entry, payload, ctx={}) => invoke('tgcloud',entry,payload,{cpuTimeoutMs,api:entry.startsWith('movie_search/') ? {...sdk,tasks:movieTasks} : sdk,modules,ctx,update:entry.includes('handlers/') ? { [entry.split('/').at(-1)]:payload } : {}});
+const run = (entry, payload, ctx={}) => {
+  const execute = () => invoke('tgcloud',entry,payload,{cpuTimeoutMs,api:entry.startsWith('movie_search/') ? {...sdk,tasks:movieTasks} : sdk,modules,ctx,update:entry.includes('handlers/') ? { [entry.split('/').at(-1)]:payload } : {}});
+  return invocationGate ? invocationGate.run(execute) : execute();
+};
 try {
   if (name === 'migrate' || name === 'migrate:movie') {
     const schema = await invoke('tgcloud',name === 'migrate:movie' ? 'movie_search/schema' : 'schema',{}, {api:sdk,modules});
