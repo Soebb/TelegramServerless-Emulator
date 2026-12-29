@@ -1,5 +1,9 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { invoke } from './runtime.js';
+import * as query from './query.js';
+import { KvError, CacheError } from './storage.js';
+import { TaskError } from './tasks.js';
+import { EndpointError } from './sdk-errors.js';
 import { InputFile, FormData } from './http.js';
 import { pack, unpack, errorData, restoreError } from './worker-wire.js';
 const pending = new Map();
@@ -25,8 +29,23 @@ const api = new Proxy({}, {get(target,key) {
 }});
 try {
   const {root,name,payload,update,ctx,bridgeApi} = workerData;
-  const sdk = bridgeApi ? {api, InputFile, FormData} : {};
-  const modules = bridgeApi ? {'sdk/api':{api}, 'sdk/fetch':{InputFile,FormData}} : {};
+  const remote = (service, names) => Object.fromEntries(names.map(name=>[name,(...args)=>call('$'+service+'.'+name,args)]));
+  const raw = remote('db',['all','get','values','run']);
+  const db = query.queryDb(null,raw);
+  const kv = remote('kv',['get','getMany','set','add','replace','delete','compareAndSwap','incr','decr','list','entries']);
+  const cache = remote('cache',['get','getMany','set','add','replace','delete','compareAndSwap','incr','decr']);
+  const tasks = remote('tasks',['enqueue']);
+  const fetch = async (url,options={}) => {
+    const r=await call('$fetch',[url,options]);
+    let used=false;
+    const take=()=>{if(used)throw Error('Body already consumed');used=true;return r.bytes;};
+    const body={async bytes(){return take();},async *[Symbol.asyncIterator](){yield take();}};
+    const text=async()=>new TextDecoder().decode(take());
+    return {...r,headers:new Headers(r.headers),body,text,json:async()=>JSON.parse(await text())};
+  };
+  fetch.body={json:v=>({kind:'json',data:JSON.stringify(v),type:'application/json'}),form:v=>({kind:'form',data:new URLSearchParams(v).toString(),type:'application/x-www-form-urlencoded'}),text:v=>({kind:'text',data:String(v),type:'text/plain'})};
+  const sdk = bridgeApi ? {api, InputFile, FormData, fetch, db, kv, cache, tasks, KvError, CacheError, TaskError, EndpointError} : {};
+  const modules = bridgeApi ? {'sdk/api':{api}, 'sdk/fetch':{fetch,InputFile,FormData}, 'sdk/db':Object.fromEntries(Object.entries(query).filter(([k])=>!['queryDb','migrate'].includes(k))), 'sdk/tasks':{tasks,TaskError}} : {};
   const result = await invoke(root,name,payload,{update,ctx,api:sdk,modules});
   parentPort.postMessage({kind:'result',ok:true,result:pack(result)});
 } catch (error) {
