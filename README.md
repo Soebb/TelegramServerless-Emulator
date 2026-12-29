@@ -89,3 +89,21 @@ The sandbox exposes network access through `import { fetch } from 'sdk'` (or `sd
 The local KV conditional writes and counters use SQLite transactions. Counter updates retain the existing TTL; a new counter's TTL applies only at creation. Key-length errors and invalid-key errors are distinguished. The schedule context includes the task name and scheduled timestamps.
 
 This is not a full implementation of Telegram's infrastructure. Local reads are immediately consistent; the cloud may have delayed reads unless `consistent: true` is requested. The emulator does not reproduce cloud capacity, cache eviction, listing/consistent-read rate limits, service outages, distributed scheduling, or undocumented quota/error details. Local cursor encoding and limit parameter labels are emulator-specific. The cloud's exact limits for these services are not all published. A local pass cannot establish cloud compatibility.
+
+## Experimental capacity limits
+
+Opt in through `tgcloud.json`:
+
+```json
+{
+  "runtimeLimits": {
+    "enabled": true,
+    "cpuTimeoutMs": 3000,
+    "sqliteBytes": 524288000
+  }
+}
+```
+
+Defaults when enabled: 3000 ms and 500 MiB. SQLite's max_page_count is set for the current connection, including schema and indexes; existing databases larger than the cap are not truncated. This is a local approximation, not a guarantee of Telegram's quota. The VM timeout covers module evaluation and the synchronous part of the handler only. It measures elapsed time, not CPU time, and does not limit asynchronous continuations or host-side work. It is not a security boundary. Do not run untrusted code.
+
+The [October 9 measurements](https://github.com/DaYzTm/telegram-serverless-limits) are observations from one bot. JS heap, ArrayBuffer and concurrent management API limits are not enforced by this implementation. Node's VM does not provide per-context memory quotas; a separate process/isolate would be needed for meaningful memory enforcement. Local tests do not establish platform compatibility.
