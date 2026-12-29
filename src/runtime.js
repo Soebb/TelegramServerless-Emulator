@@ -1,13 +1,17 @@
 import vm from 'node:vm';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { webcrypto } from 'node:crypto';
 
 // Trusted development code only: node:vm is not a security boundary.
 export async function invoke(root, name, payload, { update = {}, api = {}, modules = {}, log = console, ctx = {}, cpuTimeoutMs = 0 } = {}) {
   root = path.resolve(root);
   const schemaEntry = /^(?:[A-Za-z_][A-Za-z0-9_]*\/)?schema$/.test(name);
   if (!schemaEntry && !/^(?:[A-Za-z_][A-Za-z0-9_]*\/)?(handlers|tasks|endpoints)\/[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw Error('Invalid entry name');
-  const context = vm.createContext({ console: log, TextEncoder, TextDecoder, Uint8Array, URL, URLSearchParams, Headers, WebAssembly });
+  // Match the documented bare-V8 globals. Standard ECMAScript/V8 globals (including
+  // Uint8Array, Intl and WebAssembly) come from the context itself; only the
+  // explicitly supported host globals are injected here.
+  const context = vm.createContext({ console: log, TextEncoder, TextDecoder, crypto: webcrypto });
   const cache = new Map();
   for (const [id, exports] of Object.entries({ sdk: api, ...modules })) {
     cache.set(id, new vm.SyntheticModule(Object.keys(exports), function () {
