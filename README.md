@@ -163,7 +163,7 @@ Integrating isolated execution with the existing SDK requires a host/worker brid
 
 ## Experimental standalone worker
 
-For a standalone handler that does **not** import or use the host SDK, enable:
+For an experimental handler using the Bot API bridge (or no SDK), enable:
 
 ```json
 {
@@ -182,8 +182,12 @@ old-generation limit. It terminates the worker after the wall-clock timeout
 a total memory limit, or a security sandbox. ArrayBuffer and native allocations
 are not reliably bounded by the V8 heap limit.
 
-The worker does not yet bridge SDK imports, Bot API, fetch, database, KV,
-cache, tasks or streaming to the host. Existing bots that depend on them must
-leave `standaloneWorker` disabled. Schema migration still uses the normal
-runtime. The default execution path is unchanged. The standalone worker tests
-are included in `npm test`; they have not been verified against Telegram.
+The worker now bridges `api` from `sdk` and `sdk/api` to the host, including
+InputFile arguments. `InputFile` and `FormData` constructors are available from
+`sdk` and `sdk/fetch`. File stream results are not bridged; do not use
+`api.getFileStream` in this mode. The generic bridge is intended for ordinary
+serializable Bot API results only. Fetch, database, KV, cache, tasks, retry
+helpers and streaming are not yet bridged. Existing bots that depend on them
+must leave `standaloneWorker` disabled. Schema migration still uses the normal
+runtime. The default execution path is unchanged. The worker tests are included
+in `npm test`; they have not been verified against Telegram.
