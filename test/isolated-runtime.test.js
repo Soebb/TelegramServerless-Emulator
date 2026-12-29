@@ -77,3 +77,57 @@ test('standalone worker rejects Node built-ins and dynamic import', async () => 
     await assert.rejects(invokeIsolated(root, 'handlers/dynamic', {}, {wallTimeoutMs:10000}), /dynamic import callback/i);
   } finally { await rm(root, {recursive:true, force:true}); }
 });
+
+
+test('standalone worker supports Web Crypto operations', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'isolated-webcrypto-'));
+  try {
+    await mkdir(path.join(root, 'handlers'));
+    await writeFile(path.join(root, 'handlers', 'crypto.js'), `
+      export default async () => {
+        const digest = new Uint8Array(await crypto.subtle.digest(
+          'SHA-256', new TextEncoder().encode('abc')));
+        const random = new Uint8Array(16);
+        const returned = crypto.getRandomValues(random);
+        return {
+          digest: Array.from(digest, n => n.toString(16).padStart(2, '0')).join(''),
+          sameArray: returned === random,
+          randomLength: random.length,
+          uuid: crypto.randomUUID()
+        };
+      };
+    `);
+    const result = await invokeIsolated(root, 'handlers/crypto', {}, {wallTimeoutMs:10000});
+    assert.equal(result.digest, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    assert.equal(result.sameArray, true);
+    assert.equal(result.randomLength, 16);
+    assert.match(result.uuid, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+  } finally { await rm(root, {recursive:true, force:true}); }
+});
+
+test('standalone worker exposes network only through sdk fetch', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'isolated-sdk-fetch-'));
+  try {
+    await mkdir(path.join(root, 'handlers'));
+    await writeFile(path.join(root, 'handlers', 'fetch.js'), `
+      import { fetch } from 'sdk/fetch';
+      export default async () => {
+        const response = await fetch('https://example.test/probe');
+        return [typeof globalThis.fetch, response.status, await response.text()];
+      };
+    `);
+    const sdk = {
+      fetch: async url => ({
+        status: 200, statusText: 'OK', ok: true, url,
+        headers: new Map([['content-type', 'text/plain']]),
+        body: { async *[Symbol.asyncIterator]() {
+          yield new TextEncoder().encode('sdk fetch works');
+        }}
+      })
+    };
+    assert.deepEqual(
+      await invokeIsolated(root, 'handlers/fetch', {}, {sdk, wallTimeoutMs:10000}),
+      ['undefined', 200, 'sdk fetch works']
+    );
+  } finally { await rm(root, {recursive:true, force:true}); }
+});
