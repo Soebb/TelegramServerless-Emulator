@@ -7,7 +7,7 @@ export async function invoke(root, name, payload, { update = {}, api = {}, modul
   root = path.resolve(root);
   const schemaEntry = /^(?:[A-Za-z_][A-Za-z0-9_]*\/)?schema$/.test(name);
   if (!schemaEntry && !/^(?:[A-Za-z_][A-Za-z0-9_]*\/)?(handlers|tasks|endpoints)\/[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw Error('Invalid entry name');
-  const context = vm.createContext({ console: log, TextEncoder, TextDecoder, Uint8Array, URL, WebAssembly: undefined });
+  const context = vm.createContext({ console: log, TextEncoder, TextDecoder, Uint8Array, URL, URLSearchParams, Headers, WebAssembly: undefined });
   const cache = new Map();
   for (const [id, exports] of Object.entries({ sdk: api, ...modules })) {
     cache.set(id, new vm.SyntheticModule(Object.keys(exports), function () {
