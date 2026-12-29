@@ -38,7 +38,7 @@ const movieTasks = taskQueue(s.db, 'tgcloud', () => Date.now(), 'movie_search', 
 const run = (entry, payload, ctx={}) => {
   const execute = () => limits.enabled && limits.standaloneWorker === true
     ? invokeIsolated('tgcloud', entry, payload, {
-        api, heapMb: limits.workerHeapMb ?? 128,
+        api, sdk: entry.startsWith('movie_search/') ? {...sdk,tasks:movieTasks} : sdk, heapMb: limits.workerHeapMb ?? 128,
         wallTimeoutMs: limits.workerWallTimeoutMs ?? 3000,
         ctx, update: entry.includes('handlers/') ? { [entry.split('/').at(-1)]:payload } : {}
       })
