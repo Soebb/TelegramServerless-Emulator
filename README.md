@@ -159,3 +159,31 @@ The CPU probe measures process CPU usage (user plus system time) in a child proc
 The worker probe sets V8's maxOldGenerationSizeMb and allocates ordinary JS arrays. The target is a count of chunks, not a precise number of MiB. The worker may exit with an out-of-memory error; this is expected when the limit is reached. The worker limit is not a total process memory limit and does not reliably constrain ArrayBuffer or WebAssembly memory. The separate ArrayBuffer probe reports local memory counters only.
 
 Integrating isolated execution with the existing SDK requires a host/worker bridge for asynchronous API calls, SQLite, streaming and cancellation. The current handler runtime still uses node:vm; its timeout is not a CPU budget. Neither probe changes handler execution or establishes Telegram's actual limits.
+
+
+## Experimental standalone worker
+
+For a standalone handler that does **not** import or use the host SDK, enable:
+
+```json
+{
+  "runtimeLimits": {
+    "enabled": true,
+    "standaloneWorker": true,
+    "workerHeapMb": 128,
+    "workerWallTimeoutMs": 3000
+  }
+}
+```
+
+This opt-in path runs each handler or task in a fresh Node worker with a V8
+old-generation limit. It terminates the worker after the wall-clock timeout
+(including startup and waiting for I/O). This is **not** a CPU-time budget,
+a total memory limit, or a security sandbox. ArrayBuffer and native allocations
+are not reliably bounded by the V8 heap limit.
+
+The worker does not yet bridge SDK imports, Bot API, fetch, database, KV,
+cache, tasks or streaming to the host. Existing bots that depend on them must
+leave `standaloneWorker` disabled. Schema migration still uses the normal
+runtime. The default execution path is unchanged. The standalone worker tests
+are included in `npm test`; they have not been verified against Telegram.
