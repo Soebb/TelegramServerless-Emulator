@@ -14,7 +14,7 @@ test('KV capacity preserves existing data and permits overwrites and deletes',as
  } finally {s.close();}
 });
 test('cache evicts least recently used and respects separate capacity',async()=>{
- const s=storage(':memory:',()=>0,{cacheBytes:12,kvBytes:20});
+ const s=storage(':memory:',()=>0,{cacheBytes:8,kvBytes:20});
  try {
   await s.cache.set('a','x'); await s.cache.set('b','y');
   await s.cache.get('a');
