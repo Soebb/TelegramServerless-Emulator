@@ -1,0 +1,12 @@
+{
+  "runtimeLimits": {
+    "enabled": true,
+    "standaloneWorker": true,
+    "cpuTimeoutMs": 3000,
+    "sqliteBytes": 524288000,
+    "concurrentApiRequests": 8,
+    "concurrentInvocations": 8,
+    "workerHeapMb": 128,
+    "workerWallTimeoutMs": 30000
+  }
+}
