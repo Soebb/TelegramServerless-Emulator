@@ -50,16 +50,9 @@ A partial local validator checks required parameters and basic types before mock
 
 This is not a complete Bot API schema or a substitute for Telegram's server-side validation. It does not validate every nested object, permission, file ID, length limit or method-specific rule. See the [Bot API reference](https://core.telegram.org/bots/api). Run `npm test` for regression tests.
 
-## FloodWait and mock scenarios
+## Mock scenarios
 
-`withFloodWait` from `sdk/retry` is an emulator extension, not an official SDK API. It retries only errors with code 429 and a valid retry_after, with bounded retries and wait duration. Use explicitly around safe operations; other errors propagate.
-
-```js
-import { withFloodWait } from 'sdk/retry';
-await withFloodWait(() => api.sendMessage({ chat_id, text: 'Hello' }));
-```
-
-The host-side `src/mock-bot.js` fixture supports deterministic failures and file lookup. Tests cover simulated audio uploads, missing files and retry limits. These are unit scenarios, not full bot integration tests. No real Telegram messages are sent by these tests.
+The host-side `src/mock-bot.js` fixture supports deterministic failures and file lookup. Tests cover simulated audio uploads and missing files. These are unit scenarios, not full bot integration tests. No real Telegram messages are sent by these tests.
 
 ## Example bot scenarios
 
@@ -264,20 +257,10 @@ still applies. This is a local bridge, not a claim of platform equivalence.
 
 ### WebAssembly and worker SDK compatibility
 
-Both the normal VM and standalone worker expose the host Node.js WebAssembly implementation. This permits loading and instantiating WASM modules (including audio converters); actual Telegram runtime support and limits may differ. The worker also exports `withFloodWait` from `sdk/retry` and `BotApiError` from `sdk/api`, matching the normal runtime. The retry helper is an emulator extension, not an official Telegram SDK API. Worker CPU and memory accounting has the limitations described above, particularly for WASM memory.
+Both the normal VM and standalone worker expose the host Node.js WebAssembly implementation. This permits loading and instantiating WASM modules (including audio converters); actual Telegram runtime support and limits may differ. The worker also exports `BotApiError` from `sdk/api`, matching the normal runtime. Worker CPU and memory accounting has the limitations described above, particularly for WASM memory.
 
-The automated WebAssembly/SDK test exercises both modes with a minimal module and a simulated 429 retry; it is not an end-to-end test of a particular bot or audio converter.
+The automated WebAssembly/SDK test exercises both modes with a minimal module and checks SDK imports; it is not an end-to-end test of a particular bot or audio converter.
 
 ### Flood wait and timerless execution
 
-`withFloodWait` from `sdk/retry` is an emulator convenience, not a documented
-Telegram SDK export. It retries only 429 errors with a valid `retry_after`,
-within the configured retry and wait limits. In a timerless runtime, without
-an explicitly supplied `sleep` function, it rethrows the original error
-immediately. It does not busy-wait or pretend a microtask is a timer.
-
-For durable retries, persist the operation and schedule a task using
-`sdk/tasks` with the appropriate delay. The new task is a separate execution;
-it cannot resume the original JavaScript stack. Make delivery idempotent and
-avoid blindly retrying operations with side effects. An injected `sleep` is
-intended for controlled tests or environments with a real delay primitive.
+The emulator does not provide an `sdk/retry` module or a `withFloodWait` SDK export. These are not documented Telegram SDK APIs. For durable retries, persist the operation and schedule a task using `sdk/tasks` with the appropriate delay. The new task is a separate execution; it cannot resume the original JavaScript stack. Make delivery idempotent and avoid blindly retrying operations with side effects. A bot may implement its own helper in a relative project module, but must not assume timer globals are available.
