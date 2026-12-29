@@ -4,7 +4,7 @@ import { Worker } from 'node:worker_threads';
 import path from 'node:path';
 import { pack, unpack, errorData, restoreError } from './worker-wire.js';
 
-// Experimental: only Bot API calls are bridged. Other host SDK services are not.
+// Experimental host bridge for Bot API, fetch, storage, and task services.
 export function invokeIsolated(root, name, payload, {
   update = {}, ctx = {}, heapMb = 128, wallTimeoutMs = 3000, api = null, sdk = {}, cpuTimeoutMs = 0, externalBytes = 0
 } = {}) {
